@@ -158,3 +158,12 @@ invalid format settings or incompatible period topology return exit code 2;
 initial hydraulic nonconvergence returns 1. Review warnings and the fitted
 parameters even after a successful exit. A genetic algorithm result is not a
 guarantee of a global optimum or a uniquely identified physical model.
+
+## Isolated components
+
+Calibration uses the shared hydraulic regularization and warning mechanism;
+see [diagnostics](diagnostics.md#closed-boundaries-and-quality-validity).
+A converged candidate may contain isolated heads without physical service.
+Do not use these artificial heads as evidence of a valid pressure fit. The
+S24_V3 release test is an execution regression using a synthetic target, not a
+calibration against field measurements.

@@ -154,7 +154,10 @@ Objective and period handling</h1>
 <h1 class="doxsection"><a class="anchor" id="results-and-errors"></a>
 Results and errors</h1>
 <p><span class="tt">best.dat</span> contains active pipe IDs, fitted diameters in metres, diameter ratios, and measured/computed comparisons. <span class="tt">bog.dat</span> contains available optimizer progress records; configured logs track settings and best candidates. <span class="tt">sensitivity_MassFlowRates.dat</span> and <span class="tt">sensitivity_Pressures.dat</span> contain final sensitivities. Fixed-name outputs use the process working directory: use separate job directories for parallel runs. No fitted network is automatically exported.</p>
-<p>Common JSONL diagnostics apply (<span class="tt">--diagnostics-file PATH</span>). Missing networks, invalid format settings or incompatible period topology return exit code 2; initial hydraulic nonconvergence returns 1. Review warnings and the fitted parameters even after a successful exit. A genetic algorithm result is not a guarantee of a global optimum or a uniquely identified physical model. </p>
+<p>Common JSONL diagnostics apply (<span class="tt">--diagnostics-file PATH</span>). Missing networks, invalid format settings or incompatible period topology return exit code 2; initial hydraulic nonconvergence returns 1. Review warnings and the fitted parameters even after a successful exit. A genetic algorithm result is not a guarantee of a global optimum or a uniquely identified physical model.</p>
+<h1 class="doxsection"><a class="anchor" id="isolated-components"></a>
+Isolated components</h1>
+<p>Calibration uses the shared hydraulic regularization and warning mechanism; see <a class="el" href="md_doc_2diagnostics.html#closed-boundaries-and-quality-validity" title="Closed boundaries and quality validity">diagnostics</a>diagnostics. A converged candidate may contain isolated heads without physical service. Do not use these artificial heads as evidence of a valid pressure fit. The S24_V3 release test is an execution regression using a synthetic target, not a calibration against field measurements. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 <!-- start footer part -->

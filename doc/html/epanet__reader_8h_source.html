@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -134,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>    <span class="keyword">explicit</span> EpanetReader(<span class="keyword">const</span> std::string &amp;filename, <span class="keywordtype">bool</span> extended_period = <span class="keyword">false</span>);</div>
 <div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span> </div>
 <div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span>    <span class="comment">// Reject unsupported hydraulic features rather than solving a changed topology.</span></div>
-<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>    <span class="keywordtype">void</span> validate_hydraulic_compatibility() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00026" name="l00026"></a><span class="lineno">   26</span>    <span class="keywordtype">void</span> validate_hydraulic_compatibility(<span class="keywordtype">bool</span> require_supply = <span class="keyword">true</span>) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l00027" name="l00027"></a><span class="lineno">   27</span> </div>
 <div class="line"><a id="l00028" name="l00028"></a><span class="lineno">   28</span>    <span class="keywordtype">void</span> load_system(std::vector&lt;std::unique_ptr&lt;Csomopont&gt; &gt; &amp;nodes,</div>
 <div class="line"><a id="l00029" name="l00029"></a><span class="lineno">   29</span>                     std::vector&lt;std::unique_ptr&lt;Agelem&gt; &gt; &amp;edges);</div>

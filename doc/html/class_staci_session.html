@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -114,6 +114,8 @@ Public Member Functions</h2></td></tr>
 const <a class="el" href="struct_staci_session_info.html">StaciSessionInfo</a> &amp;&#160;</td><td class="memItemRight"><b>info</b> () const noexcept</td></tr>
 <tr class="memitem:a7ea02688143dde53fd3b8eb012ec8e29" id="r_a7ea02688143dde53fd3b8eb012ec8e29"><td class="memItemLeft"><a id="a7ea02688143dde53fd3b8eb012ec8e29" name="a7ea02688143dde53fd3b8eb012ec8e29"></a>
 void&#160;</td><td class="memItemRight"><b>reset_hydraulic_state</b> ()</td></tr>
+<tr class="memitem:a18e8f9246a5655534755e2a383e682ed" id="r_a18e8f9246a5655534755e2a383e682ed"><td class="memItemLeft"><a id="a18e8f9246a5655534755e2a383e682ed" name="a18e8f9246a5655534755e2a383e682ed"></a>
+void&#160;</td><td class="memItemRight"><b>set_solver_tolerances</b> (double head_m, double mass_kgs)</td></tr>
 <tr class="memitem:a43c2ed5c9df76ee96cb73433e31d1acc" id="r_a43c2ed5c9df76ee96cb73433e31d1acc"><td class="memItemLeft"><a id="a43c2ed5c9df76ee96cb73433e31d1acc" name="a43c2ed5c9df76ee96cb73433e31d1acc"></a>
 <a class="el" href="struct_staci_hydraulic_status.html">StaciHydraulicStatus</a>&#160;</td><td class="memItemRight"><b>solve_hydraulics</b> ()</td></tr>
 <tr class="memitem:aca70cc117f2a99bdd4f9df828d97a0f7" id="r_aca70cc117f2a99bdd4f9df828d97a0f7"><td class="memItemLeft"><a id="aca70cc117f2a99bdd4f9df828d97a0f7" name="aca70cc117f2a99bdd4f9df828d97a0f7"></a>

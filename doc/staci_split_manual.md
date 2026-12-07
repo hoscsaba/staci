@@ -8,11 +8,25 @@ A `staci_split` program segítségével egy hidraulikus hálózat részhálózat
 - Érzékenység: ez esetben olyan csoportokat keresünk, melyeknek hasonló az össz-érzékenysége.
 - Nyomásesés: ekkor a csoportok kumulált nyomásesése hasonló lesz.
 
+## Topológiai felosztás és zárt kapcsolatok
+
+Az `obj_type=modularity`, `weight_type=topology` mód hidraulikai megoldás
+nélkül dolgozik. Az összes importált fizikai kapcsolatot figyelembe veszi,
+a zárt csöveket és szelepeket is; a tagság ezért nem jelent hidraulikai
+ellátottságot. A zárt szelep mögötti csomópont is megmarad a felosztásban.
+Az import továbbra is ellenőrzi az elemeket, azonosítókat és végpontokat.
+A nyomásesés-, érzékenység- és szenzorelhelyezési módokhoz továbbra is
+érvényes, konvergált hidraulikai megoldás szükséges.
+
+A cél DMA-k kijelölése: nem követelmény, hogy minden DMA önálló
+vízforrással rendelkezzen. A határágak lezárásáról vagy méréséről a program
+nem dönt. [S24_V3 példa mindkét vágási móddal](s24_v3_workflow.md).
+
 ## Quick start
 
 A program futtatásához szükséges 
 
-- a hidraulikus modellt tartalmazó `.spr` fájl, valamint
+- a hálózatot tartalmazó `.spr` vagy EPANET `.inp` fájl, valamint
 - a beállításokat tartalmazó XML- vagy JSON-fájl
 
 A beállításfájl explicit kiválasztása:
@@ -70,3 +84,64 @@ Egy tipikus beállításokat tartalmazó fájl alább látható.
 - `ngen`: GA generációk száma
 - `pmut`: GA mutációs ráta
 - `pcross`: GA keresztezés valószínűsége
+## Allowed cut boundaries
+
+Set `cut_mode` in JSON or XML settings:
+
+- `any_link` (default): any physical link may cross a community boundary.
+- `valves_only`: only valves may cross boundaries. All nodes connected through
+  non-valve links (including pipes and pumps) remain in the same community.
+
+Example JSON: `"cut_mode": "valves_only"`. XML:
+`<cut_mode>valves_only</cut_mode>`. This option applies to modularity partitioning;
+A/D-optimal sensor placement rejects `valves_only` rather than ignoring it.
+The valve class includes EPANET TCV/PRV/PSV/PBV/FCV/GPV and native throttle valves.
+A closed pipe still cannot be used as a valve boundary. A pipe bypass around a
+valve prevents that valve from separating its endpoints.
+
+Valve-only partitioning contracts non-valve components before assigning connected,
+nonempty communities. An impossible community count or disconnected physical graph
+returns `SPLIT.CUT_INFEASIBLE` before optimization. Existing closed valves remain
+in the physical graph; the result describes possible closure boundaries, not
+verified supply after closures. No valve state is changed in the input model.
+
+## DMA boundary link export
+
+Every successful modularity partition writes `boundary_links.csv` beside
+`membership.txt`, in both `any_link` and `valves_only` modes. Each physical link
+whose endpoints belong to different communities appears exactly once, including
+closed links and parallel links. A partition without boundary links writes only
+the header.
+
+Columns: `link_id`, `link_type`, `start_node`, `end_node`, `start_dma`, `end_dma`,
+`diameter_m`, `model_status`. DMA numbers are zero-based, matching membership.txt.
+Start/end follow the model's endpoint order, not a computed flow direction.
+Pipe type is PIPE; imported valves use their EPANET subtype (TCV, PRV, etc.).
+Pumps use PUMP; other native elements retain their STACI type. Diameter is in
+metres for pipes/valves; it is blank for elements without a reported diameter.
+Native throttle valve diameter is the equivalent circular reference diameter.
+
+`model_status` captures the loaded initial state before any hydraulic solve:
+OPEN, CLOSED, ACTIVE (regulating valve), or CV (check-valve pipe). It does not
+predict later controls or indicate a recommended closure/meter installation.
+The export makes no closure or measurement decisions and does not change the model.
+
+## Consumption balancing
+
+Optional `balance_type` selects the balancing term for `obj_type=modularity`:
+`degree` preserves the previous graph-strength balance (default), while `demand`
+balances total positive base consumption across DMAs. Works with both `any_link`
+and `valves_only`; JSON: `"balance_type": "demand"`, XML:
+`<balance_type>demand</balance_type>`.
+
+The maximized score is `1 - boundary_link_count / link_count - sum((D_i/D_total)^2)`,
+where D_i is consumption in DMA i. Thus consumption balance is a trade-off with
+the number of boundaries, not a guarantee of exactly equal consumption.
+EPANET demand categories and the global demand multiplier are included; DEMANDS
+records replace the primary JUNCTIONS demand, following importer semantics.
+Time patterns, emitters and pressure-dependent delivered demand are excluded.
+Negative demands represent injection and contribute zero; zero-demand nodes
+remain assigned and preserve connectivity. Native models use their loaded demand.
+No positive total consumption produces `SPLIT.DEMAND_BALANCE`; the implementation
+does not silently revert to degree balancing. This setting is independent of
+`weight_type_mod`, which configures sensitivity calculations.

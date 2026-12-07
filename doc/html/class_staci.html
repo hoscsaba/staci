@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -100,6 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div id="doc-content">
 <div class="header">
   <div class="summary">
+<a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-attribs">Public Attributes</a> &#124;
 <a href="class_staci-members.html">List of all members</a>  </div>
@@ -107,14 +108,20 @@ document.addEventListener('DOMContentLoaded', () => {
 </div><!--header-->
 <div class="contents">
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
+Public Types</h2></td></tr>
+<tr class="memitem:a65ee8ec339e18cc8972bf24289584232" id="r_a65ee8ec339e18cc8972bf24289584232"><td class="memItemLeft"><a id="a65ee8ec339e18cc8972bf24289584232" name="a65ee8ec339e18cc8972bf24289584232"></a>enum class &#160;</td><td class="memItemRight"><b>LoadPurpose</b> { <b>Hydraulics</b>
+, <b>Topology</b>
+ }</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:ac0b3fc6ab6ed135b47b004e0053b51a1" id="r_ac0b3fc6ab6ed135b47b004e0053b51a1"><td class="memItemLeft"><a id="ac0b3fc6ab6ed135b47b004e0053b51a1" name="ac0b3fc6ab6ed135b47b004e0053b51a1"></a>
 void&#160;</td><td class="memItemRight"><b>export_connected_nodes</b> ()</td></tr>
 <tr class="memitem:a6f7ee7b08cba6b9a84a2472610fc9b30" id="r_a6f7ee7b08cba6b9a84a2472610fc9b30"><td class="memItemLeft"><a id="a6f7ee7b08cba6b9a84a2472610fc9b30" name="a6f7ee7b08cba6b9a84a2472610fc9b30"></a>
 &#160;</td><td class="memItemRight"><b>Staci</b> (int argc, char *argv[])</td></tr>
-<tr class="memitem:a2047a215c25bc8172eb00044ff65a6f5" id="r_a2047a215c25bc8172eb00044ff65a6f5"><td class="memItemLeft"><a id="a2047a215c25bc8172eb00044ff65a6f5" name="a2047a215c25bc8172eb00044ff65a6f5"></a>
-&#160;</td><td class="memItemRight"><b>Staci</b> (string spr_filename, bool quiet=false)</td></tr>
+<tr class="memitem:ad206edb3764ef0b576aeffcf70d0bca8" id="r_ad206edb3764ef0b576aeffcf70d0bca8"><td class="memItemLeft"><a id="ad206edb3764ef0b576aeffcf70d0bca8" name="ad206edb3764ef0b576aeffcf70d0bca8"></a>
+&#160;</td><td class="memItemRight"><b>Staci</b> (string spr_filename, bool quiet=false, LoadPurpose purpose=LoadPurpose::Hydraulics)</td></tr>
 <tr class="memitem:a2117f1e1e2e526ffa0c25d5deaf49816" id="r_a2117f1e1e2e526ffa0c25d5deaf49816"><td class="memItemLeft"><a id="a2117f1e1e2e526ffa0c25d5deaf49816" name="a2117f1e1e2e526ffa0c25d5deaf49816"></a>
 &#160;</td><td class="memItemRight"><b>Staci</b> (const <a class="el" href="class_staci.html">Staci</a> &amp;)=delete</td></tr>
 <tr class="memitem:abf0b7c5a5bba10ff727daabcd5a012ef" id="r_abf0b7c5a5bba10ff727daabcd5a012ef"><td class="memItemLeft"><a id="abf0b7c5a5bba10ff727daabcd5a012ef" name="abf0b7c5a5bba10ff727daabcd5a012ef"></a>

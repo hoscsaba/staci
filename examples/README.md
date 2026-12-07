@@ -13,3 +13,10 @@ developer checks belong under `tests/`.
 
 API values and calibration measurements use SI units. INP network files retain
 the units declared in their `[OPTIONS]` section (Anytown uses US units).
+
+
+- [Quality](quality/README.md): six runnable JSON controls for steady/EPS tracer,
+  residence time and signed first-order chlorine reactions.
+- [Flushing](flushing/README.md): independent and simultaneous hydrant scenarios.
+- [S24_V3 workflow](../doc/s24_v3_workflow.md): intermediate-node tracer, both DMA
+  cut modes, demand balancing and closed-valve interpretation.

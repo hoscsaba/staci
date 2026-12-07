@@ -7,6 +7,7 @@ hydrant text files remain supported. JSON comments are not allowed.
 
 | Input | Legacy format | JSON format / selection |
 |---|---|---|
+| Quality controls | Separate PSToolbox schema 1/2 runner | Schema 3; `staci --quality PATH.json`; [reference](quality_control.md) |
 | `staci_split` settings | XML `<settings>` | Flat JSON object; `--settings PATH` |
 | `staci_calibrate` settings | XML `<settings>` | Flat JSON object; `--settings PATH` |
 | Calibration measurements | Semicolon-separated CSV | `measurements` array; path in `sollwert_dfile` |
@@ -128,3 +129,14 @@ JSON support does not alter the hydraulic algorithms or optimizer objectives.
 default discovery, mixed-case extensions, measurement loading, initial values
 and malformed-input diagnostics. Existing tests continue to cover legacy XML/CSV
 and flushing JSON inputs.
+
+## Quality control path and unit rules
+
+The six [quality examples](../examples/quality/README.md) use strict schema 3.
+Unlike optimizer settings, `inp_name` and `output_folder` are relative to the
+JSON file. Tracer takes `source_node`; water age takes no source. EPS additionally
+requires `tmax_s` and `dt_s` in integer seconds. Chlorine requires signed bulk
+(1/day) and wall (m/day) coefficients: negative decay, positive growth.
+Unknown, duplicate and case-inapplicable fields are rejected. Consult
+[quality_control.md](quality_control.md) before converting an older JSON control;
+schema 1/2 files are not interchangeable with schema 3.

@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="keyword">public</span>:</div>
 <div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>    <a class="code hl_function" href="classdata__io.html#abe1c88a1541bf53c88b2cdced4eeb2bf">data_io</a>(<span class="keyword">const</span> <span class="keywordtype">char</span> *xml_fnev, <span class="keywordtype">bool</span> epanet_extended = <span class="keyword">false</span>);</div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span>    <a class="code hl_function" href="classdata__io.html#abe1c88a1541bf53c88b2cdced4eeb2bf">~data_io</a>();</div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordtype">void</span> validate_hydraulic_compatibility() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordtype">void</span> validate_hydraulic_compatibility(<span class="keywordtype">bool</span> require_supply = <span class="keyword">true</span>) <span class="keyword">const</span>;</div>
 <div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>    <span class="keywordtype">void</span> load_system(std::vector&lt;std::unique_ptr&lt;Csomopont&gt; &gt; &amp;cspok,</div>
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>                     std::vector&lt;std::unique_ptr&lt;Agelem&gt; &gt; &amp;agelemek);</div>
 <div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <span class="keywordtype">void</span> load_ini_values(vector&lt;Csomopont *&gt; &amp;cspok, vector&lt;Agelem *&gt; &amp;agelemek);</div>

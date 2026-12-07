@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -111,11 +111,15 @@ Bevezetés</h1>
 <li>Érzékenység: ez esetben olyan csoportokat keresünk, melyeknek hasonló az össz-érzékenysége.</li>
 <li>Nyomásesés: ekkor a csoportok kumulált nyomásesése hasonló lesz.</li>
 </ul>
+<h1 class="doxsection"><a class="anchor" id="topológiai-felosztás-és-zárt-kapcsolatok"></a>
+Topológiai felosztás és zárt kapcsolatok</h1>
+<p>Az <span class="tt">obj_type=modularity</span>, <span class="tt">weight_type=topology</span> mód hidraulikai megoldás nélkül dolgozik. Az összes importált fizikai kapcsolatot figyelembe veszi, a zárt csöveket és szelepeket is; a tagság ezért nem jelent hidraulikai ellátottságot. A zárt szelep mögötti csomópont is megmarad a felosztásban. Az import továbbra is ellenőrzi az elemeket, azonosítókat és végpontokat. A nyomásesés-, érzékenység- és szenzorelhelyezési módokhoz továbbra is érvényes, konvergált hidraulikai megoldás szükséges.</p>
+<p>A cél DMA-k kijelölése: nem követelmény, hogy minden DMA önálló vízforrással rendelkezzen. A határágak lezárásáról vagy méréséről a program nem dönt. <a class="el" href="md_doc_2s24__v3__workflow.html" title="S24_V3: closed-valve worked example">S24_V3 példa mindkét vágási móddal</a>.</p>
 <h1 class="doxsection"><a class="anchor" id="quick-start"></a>
 Quick start</h1>
 <p>A program futtatásához szükséges</p>
 <ul>
-<li>a hidraulikus modellt tartalmazó <span class="tt">.spr</span> fájl, valamint</li>
+<li>a hálózatot tartalmazó <span class="tt">.spr</span> vagy EPANET <span class="tt">.inp</span> fájl, valamint</li>
 <li>a beállításokat tartalmazó XML- vagy JSON-fájl</li>
 </ul>
 <p>A beállításfájl explicit kiválasztása:</p>
@@ -168,6 +172,24 @@ A <span class="tt">staci_split_settings.xml</span> felépítése</h1>
 <li><span class="tt">pmut</span>: GA mutációs ráta</li>
 <li><span class="tt">pcross</span>: GA keresztezés valószínűsége </li>
 </ul>
+<h1 class="doxsection"><a class="anchor" id="allowed-cut-boundaries"></a>
+Allowed cut boundaries</h1>
+<p>Set <span class="tt">cut_mode</span> in JSON or XML settings:</p>
+<ul>
+<li><span class="tt">any_link</span> (default): any physical link may cross a community boundary.</li>
+<li><span class="tt">valves_only</span>: only valves may cross boundaries. All nodes connected through non-valve links (including pipes and pumps) remain in the same community.</li>
+</ul>
+<p>Example JSON: <span class="tt">"cut_mode": "valves_only"</span>. XML: <span class="tt">&lt;cut_mode&gt;valves_only&lt;/cut_mode&gt;</span>. This option applies to modularity partitioning; A/D-optimal sensor placement rejects <span class="tt">valves_only</span> rather than ignoring it. The valve class includes EPANET TCV/PRV/PSV/PBV/FCV/GPV and native throttle valves. A closed pipe still cannot be used as a valve boundary. A pipe bypass around a valve prevents that valve from separating its endpoints.</p>
+<p>Valve-only partitioning contracts non-valve components before assigning connected, nonempty communities. An impossible community count or disconnected physical graph returns <span class="tt">SPLIT.CUT_INFEASIBLE</span> before optimization. Existing closed valves remain in the physical graph; the result describes possible closure boundaries, not verified supply after closures. No valve state is changed in the input model.</p>
+<h1 class="doxsection"><a class="anchor" id="dma-boundary-link-export"></a>
+DMA boundary link export</h1>
+<p>Every successful modularity partition writes <span class="tt">boundary_links.csv</span> beside <span class="tt">membership.txt</span>, in both <span class="tt">any_link</span> and <span class="tt">valves_only</span> modes. Each physical link whose endpoints belong to different communities appears exactly once, including closed links and parallel links. A partition without boundary links writes only the header.</p>
+<p>Columns: <span class="tt">link_id</span>, <span class="tt">link_type</span>, <span class="tt">start_node</span>, <span class="tt">end_node</span>, <span class="tt">start_dma</span>, <span class="tt">end_dma</span>, <span class="tt">diameter_m</span>, <span class="tt">model_status</span>. DMA numbers are zero-based, matching membership.txt. Start/end follow the model's endpoint order, not a computed flow direction. Pipe type is PIPE; imported valves use their EPANET subtype (TCV, PRV, etc.). Pumps use PUMP; other native elements retain their STACI type. Diameter is in metres for pipes/valves; it is blank for elements without a reported diameter. Native throttle valve diameter is the equivalent circular reference diameter.</p>
+<p><span class="tt">model_status</span> captures the loaded initial state before any hydraulic solve: OPEN, CLOSED, ACTIVE (regulating valve), or CV (check-valve pipe). It does not predict later controls or indicate a recommended closure/meter installation. The export makes no closure or measurement decisions and does not change the model.</p>
+<h1 class="doxsection"><a class="anchor" id="consumption-balancing"></a>
+Consumption balancing</h1>
+<p>Optional <span class="tt">balance_type</span> selects the balancing term for <span class="tt">obj_type=modularity</span>: <span class="tt">degree</span> preserves the previous graph-strength balance (default), while <span class="tt">demand</span> balances total positive base consumption across DMAs. Works with both <span class="tt">any_link</span> and <span class="tt">valves_only</span>; JSON: <span class="tt">"balance_type": "demand"</span>, XML: <span class="tt">&lt;balance_type&gt;demand&lt;/balance_type&gt;</span>.</p>
+<p>The maximized score is <span class="tt">1 - boundary_link_count / link_count - sum((D_i/D_total)^2)</span>, where D_i is consumption in DMA i. Thus consumption balance is a trade-off with the number of boundaries, not a guarantee of exactly equal consumption. EPANET demand categories and the global demand multiplier are included; DEMANDS records replace the primary JUNCTIONS demand, following importer semantics. Time patterns, emitters and pressure-dependent delivered demand are excluded. Negative demands represent injection and contribute zero; zero-demand nodes remain assigned and preserve connectivity. Native models use their loaded demand. No positive total consumption produces <span class="tt">SPLIT.DEMAND_BALANCE</span>; the implementation does not silently revert to degree balancing. This setting is independent of <span class="tt">weight_type_mod</span>, which configures sensitivity calculations. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 <!-- start footer part -->

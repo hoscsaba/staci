@@ -46,6 +46,8 @@ Compared with EPANET's water-distribution focus, STACI additionally provides:
 - [Project directories and launching programs](#project-directories-and-launching-programs)
 - [Installation and execution troubleshooting](#installation-and-execution-troubleshooting)
 - [Tests](#tests)
+- [Quality examples: tracer, residence time and chlorine](#tracer-residence-time-and-chlorine)
+- [Documentation index](doc/index.md)
 - [Further documentation and examples](#further-documentation-and-examples)
 - [EPANET support, GUI diagnostics, solver settings and validation](#epanet-hydraulic-support-and-current-validation)
 
@@ -346,7 +348,8 @@ Common commands:
 | `staci -m FILE -e ID -p PROPERTY -n VALUE -o NEW.spr` | Change a property and save a new network |
 | `staci --export-epanet FILE -o NEW.inp` | Export an EPANET network |
 | `staci --epanet-eps FILE.inp -o PREFIX` | Run extended-period hydraulics; write HDF5, metadata and CSV results |
-| `staci -t FILE` | Calculate residence time |
+| `staci --quality CONTROL.json` | Tracer, water age or first-order chlorine; steady or EPS |
+| `staci -t FILE` | Legacy residence-time transport; for new INP jobs use JSON quality controls |
 | `staci -c FILE` | Calculate concentration transport |
 | `staci -r FILE -e ID -p PROPERTY` | Calculate parameter sensitivity |
 | `staci --steady-quality FILE.inp -o PREFIX` | Solve asymptotic water quality for fixed hydraulics |
@@ -370,6 +373,41 @@ Hydraulic runs produce `.ros` logs, `.rps` progress files and `.rrs` convergence
 markers beside the input. See the [full usage reference](doc/staci_usage.md) for
 property names and units, transport settings, EPS controls, quality calculations,
 EPANET compatibility, all options and output files.
+
+### Tracer, residence time and chlorine
+
+Use schema-3 JSON controls for new quality jobs. From the repository root:
+
+```sh
+./build/staci --quality examples/quality/tracer-steady.json
+./build/staci --quality examples/quality/tracer-eps.json
+./build/staci --quality examples/quality/residence-steady.json
+./build/staci --quality examples/quality/residence-eps.json
+./build/staci --quality examples/quality/chlorine-steady.json
+./build/staci --quality examples/quality/chlorine-eps.json
+```
+
+These six self-contained examples share `examples/quality/network.inp` and write
+separate directories below `examples/quality/results/`. Paths inside quality
+JSON are relative to the **JSON file**, not the shell working directory.
+
+| Case | Steady inputs beyond common fields | Additional EPS inputs | Output unit |
+| --- | --- | --- | --- |
+| `tracer` | `source_node`: junction, reservoir or tank ID | `tmax_s`, `dt_s` | % marked water |
+| `water_age` | None | `tmax_s`, `dt_s` | seconds |
+| `chlorine` | `bulk_decay_per_day`, `wall_decay_m_per_day`; optional initial concentration and sources | `tmax_s`, `dt_s` | kg/m3 |
+
+Steady solves the initial hydraulic state's quality balance directly. EPS uses
+integer-second end time and maximum quality step/output interval. Beyond the
+INP DURATION it holds the last hydraulic state; tank-limit stops produce partial
+results (exit 3). Chlorine coefficients follow EPANET signs: **negative decay,
+positive growth, zero off**, with units 1/day and m/day. Chlorine input source
+concentrations use mg/L; output uses kg/m3.
+
+Read [the worked examples](examples/quality/README.md),
+[the complete JSON contract](doc/quality_control.md), and
+[the S24_V3 walkthrough](doc/s24_v3_workflow.md). Inspect warnings and per-element
+statuses: a completed solve does not establish physical supply in isolated parts.
 
 ### staci_split
 
@@ -411,7 +449,13 @@ to `friction_coeff`, `diameter` or `demand`. The population size,
 generation count and mutation/crossover probabilities above are demonstration
 settings, not a convergence recommendation.
 
-Results include `membership.txt` and the configured optimization log;
+For DMA design, `cut_mode` is `any_link` (default) or `valves_only`.
+`balance_type` is `degree` (default) or `demand` for positive base-consumption
+balancing. These settings apply to modularity partitioning. The result does not
+require each DMA to have an independent supply and does not decide which boundary
+should be closed or metered.
+
+Results include `membership.txt`, `boundary_links.csv` and the configured optimization log;
 sensitivity modes also write matrix files. Use a separate working
 directory for each project because these output names are reused.
 

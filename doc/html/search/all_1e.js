@@ -1,5 +1,10 @@
 var searchData=
 [
-  ['your_20own_20network_0',['Start a calibration with your own network',['../md_doc_2calibration__quickstart.html',1,'']]],
-  ['your_20real_20job_1',['2. Prepare a separate directory for your real job',['../md_doc_2calibration__quickstart.html#autotoc_md2-prepare-a-separate-directory-for-your-real-job',1,'']]]
+  ['xml_20felépítése_0',['A &lt;span class=&quot;tt&quot;&gt;staci_split_settings.xml&lt;/span&gt; felépítése',['../md_doc_2staci__split__manual.html#a-staci_split_settingsxml-felépítése',1,'']]],
+  ['xmlattribute_1',['XMLAttribute',['../struct_x_m_l_attribute.html',1,'']]],
+  ['xmlclear_2',['XMLClear',['../struct_x_m_l_clear.html',1,'']]],
+  ['xmlnode_3',['XMLNode',['../struct_x_m_l_node.html',1,'']]],
+  ['xmlnodecontents_4',['XMLNodeContents',['../struct_x_m_l_node_contents.html',1,'']]],
+  ['xmlparserbase64tool_5',['XMLParserBase64Tool',['../class_x_m_l_parser_base64_tool.html',1,'']]],
+  ['xmlresults_6',['XMLResults',['../struct_x_m_l_results.html',1,'']]]
 ];

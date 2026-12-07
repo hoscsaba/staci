@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -100,6 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div id="doc-content">
 <div class="header">
   <div class="summary">
+<a href="#nested-classes">Classes</a> &#124;
 <a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="class_epanet_valve-members.html">List of all members</a>  </div>
@@ -117,6 +118,10 @@ Inheritance diagram for EpanetValve:</div>
   </map>
 </div></div>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:OperatingState" id="r_OperatingState"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="struct_epanet_valve_1_1_operating_state.html">OperatingState</a></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
 <tr class="memitem:afcdc7d71e88b804b4d4feb42b7807587" id="r_afcdc7d71e88b804b4d4feb42b7807587"><td class="memItemLeft"><a id="afcdc7d71e88b804b4d4feb42b7807587" name="afcdc7d71e88b804b4d4feb42b7807587"></a>enum class &#160;</td><td class="memItemRight"><b>Kind</b> { <br />
@@ -160,6 +165,10 @@ bool&#160;</td><td class="memItemRight"><b>update_status</b> (const vector&lt; d
 const char *&#160;</td><td class="memItemRight"><b>valve_type</b> () const noexcept</td></tr>
 <tr class="memitem:acccd8dd88b507c8450a3f9853d8d93b1" id="r_acccd8dd88b507c8450a3f9853d8d93b1"><td class="memItemLeft"><a id="acccd8dd88b507c8450a3f9853d8d93b1" name="acccd8dd88b507c8450a3f9853d8d93b1"></a>
 bool&#160;</td><td class="memItemRight"><b>fixed_status</b> () const noexcept</td></tr>
+<tr class="memitem:aba0b076f079e2c526c6a4d020a242f22" id="r_aba0b076f079e2c526c6a4d020a242f22"><td class="memItemLeft"><a id="aba0b076f079e2c526c6a4d020a242f22" name="aba0b076f079e2c526c6a4d020a242f22"></a>
+<a class="el" href="struct_epanet_valve_1_1_operating_state.html">OperatingState</a>&#160;</td><td class="memItemRight"><b>operating_state</b> () const noexcept</td></tr>
+<tr class="memitem:a1fc5a1709dc998bce2eafd224d697dfa" id="r_a1fc5a1709dc998bce2eafd224d697dfa"><td class="memItemLeft"><a id="a1fc5a1709dc998bce2eafd224d697dfa" name="a1fc5a1709dc998bce2eafd224d697dfa"></a>
+void&#160;</td><td class="memItemRight"><b>restore_operating_state</b> (const <a class="el" href="struct_epanet_valve_1_1_operating_state.html">OperatingState</a> &amp;saved) noexcept</td></tr>
 <tr class="memitem:a49ea3fbb4e840e6a39031b2eea708850" id="r_a49ea3fbb4e840e6a39031b2eea708850"><td class="memItemLeft"><a id="a49ea3fbb4e840e6a39031b2eea708850" name="a49ea3fbb4e840e6a39031b2eea708850"></a>
 double&#160;</td><td class="memItemRight"><b>setting_si</b> () const noexcept</td></tr>
 <tr class="memitem:a9e15f91e3f7055f4084e44a3545da294" id="r_a9e15f91e3f7055f4084e44a3545da294"><td class="memItemLeft"><a id="a9e15f91e3f7055f4084e44a3545da294" name="a9e15f91e3f7055f4084e44a3545da294"></a>
@@ -251,6 +260,16 @@ void&#160;</td><td class="memItemRight"><b>Set_tt_end</b> (double tmp)</td></tr>
 <tr class="memitem:a0b858ef17c27b14b60c29404be67e486 pub_methods_class_agelem" id="r_a0b858ef17c27b14b60c29404be67e486"><td class="memItemLeft">virtual double&#160;</td><td class="memItemRight"><a class="el" href="class_agelem.html#a0b858ef17c27b14b60c29404be67e486">Get_FolyTerf</a> ()</td></tr>
 <tr class="memitem:a0c6ee94ed5706b9d40651d69f495da51 pub_methods_class_agelem" id="r_a0c6ee94ed5706b9d40651d69f495da51"><td class="memItemLeft">
 void&#160;</td><td class="memItemRight"><b>Set_enabled</b> (bool value)</td></tr>
+<tr class="memitem:af69252456ca47d966c99412aefc27bad pub_methods_class_agelem" id="r_af69252456ca47d966c99412aefc27bad"><td class="memItemLeft">
+void&#160;</td><td class="memItemRight"><b>SetClosedLinkRegularization</b> (bool value)</td></tr>
+<tr class="memitem:a57e276d562ebef1e07043eabbd4ec87f pub_methods_class_agelem" id="r_a57e276d562ebef1e07043eabbd4ec87f"><td class="memItemLeft">
+bool&#160;</td><td class="memItemRight"><b>HasClosedLinkRegularization</b> () const</td></tr>
+<tr class="memitem:af845b2eedec3708117198a32a023215f pub_methods_class_agelem" id="r_af845b2eedec3708117198a32a023215f"><td class="memItemLeft">
+double&#160;</td><td class="memItemRight"><b>ClosedLinkResistance</b> () const</td></tr>
+<tr class="memitem:a003503a57e9bb4c5d6498b09b22a3931 pub_methods_class_agelem" id="r_a003503a57e9bb4c5d6498b09b22a3931"><td class="memItemLeft">
+double&#160;</td><td class="memItemRight"><b>ClosedLinkResidual</b> (const vector&lt; double &gt; &amp;x) const</td></tr>
+<tr class="memitem:a66a17fc770c5949921b765f5cca59444 pub_methods_class_agelem" id="r_a66a17fc770c5949921b765f5cca59444"><td class="memItemLeft">
+vector&lt; double &gt;&#160;</td><td class="memItemRight"><b>ClosedLinkDerivative</b> () const</td></tr>
 <tr class="memitem:a0fe1b2066bfd416f6568a4e09e6375b6 pub_methods_class_agelem" id="r_a0fe1b2066bfd416f6568a4e09e6375b6"><td class="memItemLeft">
 vector&lt; double &gt;&#160;</td><td class="memItemRight"><b>interp</b> (const vector&lt; double &gt; &amp;x, const vector&lt; double &gt; &amp;y, const vector&lt; double &gt; &amp;xg)</td></tr>
 <tr class="memdesc:a0fe1b2066bfd416f6568a4e09e6375b6 pub_methods_class_agelem"><td class="mdescLeft">&#160;</td><td class="mdescRight">Matlab-szeru linearis interpolacio. <br /></td></tr>
@@ -374,6 +393,8 @@ double&#160;</td><td class="memItemRight"><b>user1</b></td></tr>
 double&#160;</td><td class="memItemRight"><b>user2</b></td></tr>
 <tr class="memitem:a8b42504fdac953be2c423cfc3a1fa2d8 pro_attribs_class_agelem" id="r_a8b42504fdac953be2c423cfc3a1fa2d8"><td class="memItemLeft">
 bool&#160;</td><td class="memItemRight"><b>enabled</b></td></tr>
+<tr class="memitem:a659017d8286c571d7f467b00ae46972c pro_attribs_class_agelem" id="r_a659017d8286c571d7f467b00ae46972c"><td class="memItemLeft">
+bool&#160;</td><td class="memItemRight"><b>closed_link_regularization</b> = false</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="aa08e203eed84560a3c5f161456871445" name="aa08e203eed84560a3c5f161456871445"></a>

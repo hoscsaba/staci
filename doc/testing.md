@@ -337,3 +337,79 @@ case-insensitive extensions, invalid settings/measurements and `staci -i` JSON
 initialization. The initial-value regression also verifies that unknown IDs
 produce an input error, so a silently ignored `-i` cannot pass the test.
 See [JSON input formats](json_inputs.md) and [examples/config](../examples/config).
+
+## Mandatory S24_V3 release regression
+
+Every release must pass the full CTest suite and `tests/check_ci_test_results.py`
+on its JUnit report. The release workflow enforces this before packaging on
+Linux, macOS and Windows. `s24_v3_flushing` and `s24_v3_partition` are required
+even if an optimizer-disabled configuration would omit the latter. Missing,
+skipped or failed tests block packaging.
+
+The byte-preserved input and case documentation are in
+`tests/regressions/s24_v3/`. For a focused local run (optimizers enabled):
+
+```sh
+ctest --test-dir build -C Release -R s24_v3 --output-on-failure --no-tests=error
+```
+
+The standalone generic network sweep excludes this isolated-terminal fixture;
+its dedicated CTest cases exercise flushing and topology-only partitioning with
+the original closed valve, including explicit rejection of isolated flushing.
+
+### Closed-link isolation in hydraulics
+
+`s24_v3_hydraulics` and `isolated_hydraulics` are mandatory release tests. The
+original S24_V3 now converges in the STACI steady solver, preserving its closed
+470690 valve and emitting `HYDRAULICS.ISOLATED_COMPONENT` for 470690B.
+The latter test covers multi-node islands, closed pipes/valves/pumps, positive
+demand, normal open/supplied cases and rejection of physically disconnected inputs.
+
+When closed boundaries isolate a component from reference heads, those boundaries
+use EPANET 2.2's large linear resistance (CBIG=1e8 in EPANET internal units,
+converted to STACI head/mass-flow units). Other closed pipes/TCVs keep their
+exact-zero-flow treatment. This is numerical regularization, not actual supply:
+isolated heads and any artificial flow through closed boundaries must not be
+interpreted as physically valid service. Warnings use the standard diagnostics
+API, appear on stderr and in JSONL, and do not by themselves change the exit code.
+Actual nonconvergence and physically source-free components remain errors.
+
+### Shared application isolation behavior
+
+`suite_isolation` exercises the common `HYDRAULICS.ISOLATED_COMPONENT` warning
+and numerical regularization through steady hydraulics, residence time, steady
+quality, EPS, hydraulic partitioning, calibration and flushing. It also checks
+that flushing retains the complete input instead of removing isolated terminals.
+`s24_v3_calibration` runs the original S24_V3 through a small calibration execution
+test with a synthetic single-period target; this is not a validated calibration.
+Both tests are required by the release gate.
+
+All hydraulic consumers call `Staci::solve_system()`. Topology-only partitioning
+does not call a hydraulic solver and therefore does not emit a hydraulic isolation
+warning. Application validity checks remain: an isolated flushing outlet is
+rejected, negative pressure invalidates a flushing result, and true solver
+nonconvergence is not converted into success.
+
+Tracer release checks: `tracer_transport`, `tracer_modes`, and `s24_v3_tracer` are mandatory. See [tracer.md](tracer.md) for scope and numerical assumptions.
+
+Water-age release checks: `age_transport`, `age_modes`, and `s24_v3_age` are mandatory. They cover analytical residence times, tank age-moment balance, unbounded steady ages and finite EPS ageing in the S24_V3 isolated region.
+
+Schema-3 quality release checks: `quality_control` and `s24_v3_quality_control` exercise the six steady/EPS modes, bulk/wall chlorine decay, held hydraulic horizons and partial tank-limit stops.
+
+
+For all shared-quality checks (including S24_V3):
+
+```sh
+ctest --test-dir build -C Release -R '^(quality_control|s24_v3_quality_control|age_transport|age_modes|s24_v3_age|tracer_transport|tracer_modes|s24_v3_tracer)$' --output-on-failure --no-tests=error
+```
+
+A release requires the complete suite, not this selection:
+
+```sh
+ctest --test-dir build -C Release --output-on-failure --output-junit release-tests.xml
+python3 tests/check_ci_test_results.py build/release-tests.xml
+```
+
+Use optimizers and the pinned EPANET reference dependencies. Missing/skipped
+required tests fail the gate. Signed chlorine checks include negative decay,
+zero reaction, positive growth and rejection of unstable steady growth.

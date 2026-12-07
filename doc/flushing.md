@@ -90,6 +90,7 @@ Outputs are:
 | `flushing_plan.csv`, `flushing_plan.txt` | Greedy activation sequence, additional/cumulative volume, coverage percentage and both opening-time estimates |
 | `pipe_travel_times.csv` | Per-pipe transport diagnostics, in seconds |
 | `scenario_hydrants.csv` | Individual active-outlet flow and pressure for each scenario |
+| `scenario_valves.csv` | TCV/PRV type, input-unit setting, SI flow and operating state per scenario |
 | `scenario_pipes.csv` | Every original pipe for each valid scenario, signed/absolute velocity and threshold flags |
 | `pipes_above_threshold.csv` | Only qualifying pipe–hydrant pairs from valid scenarios |
 | `pipe_coverage.csv` | Every pipe, covering hydrants, maximum valid absolute velocity and corresponding hydrant |
@@ -236,10 +237,30 @@ valid result alone does not demonstrate acceptable service pressure.
 Only `--snapshot initial` is currently supported (and is the default): initial
 tank levels are fixed, first demand/reservoir pattern multipliers are used, and
 rules/controls are frozen. OPEN/CLOSED initial pump statuses are applied explicitly.
-No network valve is operated. This first flushing implementation rejects
-INP files containing `[VALVES]`, `[EMITTERS]`, closed
-or check-valve pipes, nonzero pipe minor losses, pump speed/pattern settings,
-or pressure-dependent demands are rejected. H-W and D-W headloss are supported
+TCV and PRV valves are supported, including initial OPEN/CLOSED or numeric
+`[STATUS]` settings. Fixed closures remain closed; automatic PRVs may change
+operating state when an outlet opens. The complete PRV operating state is
+restored between independent scenarios, including whether regulation is automatic.
+No flushing schedule commands a network valve to open or close. Inline closed
+pipes are also supported. Valves carry flow along travel-time routes but add no
+pipe volume; their transit time is approximated as zero.
+
+Flushing uses the shared STACI hydraulic treatment for components isolated by
+closed links. All nodes and valves remain in `work/network.inp`; no reduced
+`active-network.inp` is created. The common `HYDRAULICS.ISOLATED_COMPONENT`
+warning identifies the affected component and links. Reported isolated heads
+are numerical reference values, not physically determined service pressures.
+`run.json` records `hydraulic_isolation_handling=epanet_closed_link_regularization`;
+the legacy excluded-node/valve arrays are empty. Closed valves remain in
+`scenario_valves.csv` and in exported networks.
+
+The selected hydrant must still have an enabled supply path. Regularization
+does not turn an isolated node into a viable flushing outlet. Negative pressure,
+failed residual checks and nonconvergence still invalidate a flushing result.
+
+Other valve types, pre-existing `[EMITTERS]`, check-valve pipes, nonzero pipe
+minor losses, pump speed/pattern settings, and pressure-dependent demands are
+still rejected. H-W and D-W headloss are supported
 with positive roughness; non-default viscosity is rejected. Models requiring
 these features need additional flushing-specific support before use here.
 
@@ -254,7 +275,7 @@ Implementation lives in `src/staci_flush.cpp`, `src/flushing.cpp`,
 that calls this executable.
 
 The CTest suite includes the worked example, outlet-law/Jacobian checks and
-end-to-end tests for analytic flow, reverse-flow coverage, scenario independence, JSON input, pump
+end-to-end tests for analytic flow, reverse-flow coverage, scenario independence, TCV/PRV state transitions, isolated terminals, JSON input, pump
 status, invalid inputs, pressure filtering and source-file preservation. Tests
 run automatically on pull requests and pushes to `master` on Linux, macOS and Windows:
 

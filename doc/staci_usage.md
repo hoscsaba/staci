@@ -53,7 +53,7 @@ pressure-dependent demands are supported. Chemical EPS applies initial quality,
 all four source types and their patterns, first-order bulk/wall reactions with
 mass transfer, and MIXED tank storage/reaction. Other chemical tank mixing laws
 and non-first-order reaction laws produce explicit compatibility errors.
-Water-age tank mixing and TRACE remain limited. Element support does not imply
+MIXED water-age tank storage and passive TRACE are supported by the shared quality paths; see [water_age.md](water_age.md) and [tracer.md](tracer.md). Element support does not imply
 complete EPS agreement; see [current reference status](epanet_reference.md).
 Descriptive metadata, map sections, and non-hydraulic run configuration do not
 affect the hydraulic snapshot, but they remain attached to the imported
@@ -107,7 +107,7 @@ EPANET field is supported yet.
 | 3 | Pipe | `Cso`, including one-way `CV` mode | **Direct; hydraulic and status fields retained and applied** | |
 | 4 | Pump, `POWER` form | `EpanetPowerPump` | **Direct; definition, status, speed, patterns and energy metadata retained** | |
 | 5 | Pump, `HEAD` curve form | `Szivattyu` | **Direct; original curve and all pump attributes retained** | |
-| 6 | Tank | `Csomopont` + `Vegakna` | **Supported in EPS; approximate in steady mode** | EPS applies operating limits, cylindrical storage, and referenced piecewise-linear volume curves. The steady importer uses initial level as a fixed boundary; native SPR export must infer missing operating limits. Chemical MIXED storage/reaction is supported; other chemical mixing models and water-age tank mixing remain limited. |
+| 6 | Tank | `Csomopont` + `Vegakna` | **Supported in EPS; approximate in steady mode** | EPS applies operating limits, cylindrical storage, and referenced piecewise-linear volume curves. The steady importer uses initial level as a fixed boundary; native SPR export must infer missing operating limits. Chemical MIXED storage/reaction is supported; other chemical mixing models remain limited; MIXED water-age storage is supported. |
 | 7 | Throttle control valve (`TCV`) | `JelleggorbesFojtas` | **Direct; constant curve, setting, minor loss and status retained and applied** | |
 | 8 | General-purpose valve (`GPV`) | `EpanetValve` | **Referenced head-loss curve and status supported** | See valve/pressure validation for physical constraints. |
 | 9 | Emitter attached to a junction | `EpanetEmitter` | **Pressure-dependent outlet, coefficient and exponent supported** | See valve/pressure validation for physical constraints. |
@@ -126,7 +126,7 @@ represent structurally, are:
 | Curves | **Partial:** HEAD pump curves and pump-efficiency curves are retained with their original IDs and SI points. Referenced tank-volume curves are applied by EPS using EPANET piecewise-linear volume-depth interpolation. GPV head-loss curves are also mapped; a general network editing API remains separate from lossless import/export. |
 | Patterns | **Partial:** complete demand, reservoir-head, pump-speed and pump energy-price patterns are retained by their corresponding STACI elements; hydraulic patterns are used by EPS. A reusable network-level model for other pattern types is still missing. |
 | Simple controls and rule-based controls | **Supported in EPS:** simple controls execute `OPEN`, `CLOSED`, `ACTIVE`, numeric pump speeds and numeric TCV loss settings for node pressure/tank level, elapsed-time, and clock-time triggers. The EPS rule engine supports `IF`/`AND`/`OR`, `THEN`, multiple actions, `ELSE`, priorities, node/tank/link/system premises, TCV setting/status premises, and the separate rule timestep. Both sections remain losslessly retained in the imported INP document; neither yet has a network-level editable STACI object outside EPS. |
-| Water age, chemical sources, reactions and tank mixing | **Partial:** EPS solves `QUALITY AGE` and `QUALITY CHEMICAL` with segment-based plug flow, timestep-volume node mixing, reservoirs, pumps and valves. Initial quality, `CONCEN`/`MASS`/`SETPOINT`/`FLOWPACED` sources with patterns, and first-order global or pipe-specific bulk/wall coefficients are applied. Chemical MIXED tank storage/reaction is supported; other mixing laws, TRACE and non-first-order kinetics remain limited or explicitly rejected. |
+| Water age, chemical sources, reactions and tank mixing | **Partial:** EPS solves `QUALITY AGE` and `QUALITY CHEMICAL` with segment-based plug flow, timestep-volume node mixing, reservoirs, pumps and valves. Initial quality, `CONCEN`/`MASS`/`SETPOINT`/`FLOWPACED` sources with patterns, and first-order global or pipe-specific bulk/wall coefficients are applied. Chemical MIXED tank storage/reaction is supported; MIXED water-age storage and passive TRACE are supported; other mixing laws and non-first-order kinetics remain limited or explicitly rejected. |
 
 STACI also contains `Csatorna` (open channel) and `BukoMutargy` (overflow/weir),
 for which EPANET has no native hydraulic element. These elements are therefore
@@ -165,8 +165,7 @@ Remaining work includes:
 2. Resolve stagnant-branch chemical concentration differences and extend
    independent reaction/transport/mixing validation; the stagnant Batch
    chemical reference is currently unavailable.
-3. Extend chemical tank mixing beyond MIXED, non-first-order reactions and TRACE;
-   improve water-age tank mixing.
+3. Extend tank mixing beyond MIXED and support non-first-order and coupled reactions.
 4. Extend the editable network API and native SPR round trips for complete
    pattern, control, rule, tank and curve metadata. Lossless preservation of an
    imported INP does not by itself implement these native editing interfaces.
@@ -288,8 +287,9 @@ cmake -S . -B build -DHDF5_ROOT=/path/to/hdf5
 mixing, reservoir boundaries, zero-volume pumps/valves, and plug-flow pipe
 storage. Chemical concentrations are converted from the INP declaration and
 written as SI `kg/m3`; bulk coefficients are converted from 1/day to 1/s and
-wall coefficients from length/day to m/s. Tank quality storage/mixing,
-non-first-order kinetics, and trace simulation are not yet represented. TCV
+wall coefficients from length/day to m/s. Chemical EPS supports MIXED tank
+storage; AGE also supports MIXED tank storage. Non-first-order chemical kinetics remain unsupported.
+Passive tracer and origin tracing are described in [tracer.md](tracer.md). TCV
 `ACTIVE`/`OPEN`/`CLOSED` actions and numeric loss settings are supported;
 regulated non-TCV valve types and exact interpolation of a
 simple node-pressure or tank-level threshold crossing inside a hydraulic
@@ -298,6 +298,10 @@ TIMESTEP` instants, matching EPANET's discrete rule-engine model; unsupported
 valve operations emit warnings.
 
 ### Steady water-quality solution
+
+For new tracer, residence-time and first-order chlorine jobs, start with
+[JSON quality controls](quality_control.md) and the [six runnable examples](../examples/quality/README.md).
+The commands below describe the legacy INP-driven interface.
 
 For constant demands, link states, reservoir concentrations and reaction
 coefficients, STACI can solve the asymptotic water-quality state directly:
@@ -313,12 +317,12 @@ link according to its solved signed flow, uses `tau = volume / abs(flow)` for
 pipe travel time, and applies the exact first-order transfer factor
 `exp(k*tau)`. Complete instantaneous mixing gives one sparse linear system for
 node water age and another for node chemical concentration. Pumps and valves
-are represented as zero-volume links. Tanks are fixed quality boundaries at
-their imported initial values for this snapshot. A zero-demand junction with
-no incoming or outgoing flow, such as a pressure-only anchor behind a stagnant
-pipe, retains its imported initial chemical concentration and zero water age.
-It still participates in hydraulics but cannot supply, absorb, or mix quality
-mass. A chemical source or nonzero demand prevents this passive-anchor rule.
+are represented as zero-volume links. For chemicals, tanks remain prescribed
+initial quality boundaries. For AGE, tanks contribute their frozen storage
+volume to the age-moment balance; see [water_age.md](water_age.md). A stagnant
+junction retains its specified initial chemical concentration, but its steady
+water age is undefined/unbounded and is reported as NaN with a warning.
+It still participates in hydraulics without exchanging quality mass.
 This is an asymptotic,
 fixed-boundary calculation; EPS must be used when demands, controls, tank levels, source
 strengths or flow directions change with time. Non-first-order reactions are
@@ -638,6 +642,7 @@ values also accept JSON. Network definitions remain SPR/XML or INP; see
 | `-x`, `--export_for_connectivity_check FILE` | Export node connectivity |
 | `-y`, `--export-epanet FILE` | Export a network to the `.inp` path supplied with `-o` |
 | `-z`, `--epanet-eps FILE` | Run EPANET extended-period hydraulics and write chunked HDF5, metadata JSON, and SI CSV files using the `-o` prefix |
+| `--quality CONTROL.json` | Schema-3 tracer, water age or chlorine in steady/EPS mode; paths relative to JSON; [reference](quality_control.md) |
 | `-q`, `--steady-quality FILE` | Solve asymptotic AGE and/or CHEMICAL quality for fixed hydraulics; use `--quality-mode`, optionally `--quality-sensitivity`, `-e`, and `-p` |
 | `-e`, `--element_ID ID` | Select a node or edge |
 | `-p`, `--property_ID NAME` | Select a property |
@@ -704,3 +709,17 @@ by the solver. Consumers must check the process exit status, convergence of ever
 period, continuity and interval coverage before using the schedule. A failed run
 may leave a partial export. Use `QUALITY NONE` when an external application owns
 the chemistry; this does not disable hydraulic demand patterns or controls.
+
+## Passive tracer
+
+See [tracer.md](tracer.md) for direct steady and EPS tracer modes, origin tracing,
+shared outputs, isolated regions and extension points for future quality models.
+
+## Shared water-age modes
+
+See [water_age.md](water_age.md) for steady/EPS age, MIXED tank storage,
+unbounded steady ages, initial units and mandatory release checks.
+
+## JSON quality controls
+
+Use `staci --quality control.json` with schema 3 for tracer, water age and first-order chlorine steady/EPS runs. See [quality_control.md](quality_control.md) and the runnable [examples](../examples/quality/).

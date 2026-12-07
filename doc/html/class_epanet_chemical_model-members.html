@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <p>This is the complete list of members for <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>, including all inherited members.</p>
 <table class="directory">
   <tr bgcolor="#f0f0f0" class="even"><td class="entry"><b>advance</b>(double duration_s, const std::vector&lt; double &gt; &amp;link_flows_m3s, const std::vector&lt; double &gt; &amp;external_inflows_m3s, const std::vector&lt; EpanetChemicalSource &gt; &amp;sources) (defined in <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>)</td><td class="entry"><a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a></td><td class="entry"></td></tr>
-  <tr bgcolor="#f0f0f0" class="odd"><td class="entry"><b>EpanetChemicalModel</b>(std::vector&lt; EpanetChemicalNode &gt; nodes, std::vector&lt; EpanetChemicalLink &gt; links, double quality_timestep_s, double concentration_tolerance=1.0e-12) (defined in <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>)</td><td class="entry"><a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a></td><td class="entry"></td></tr>
+  <tr bgcolor="#f0f0f0" class="odd"><td class="entry"><b>EpanetChemicalModel</b>(std::vector&lt; EpanetChemicalNode &gt; nodes, std::vector&lt; EpanetChemicalLink &gt; links, double quality_timestep_s, double concentration_tolerance=1.0e-12, bool conservative_transport=false, bool age_tracking=false, bool exact_first_order=false) (defined in <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>)</td><td class="entry"><a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a></td><td class="entry"></td></tr>
   <tr bgcolor="#f0f0f0" class="even"><td class="entry"><b>link_average_concentration_kgm3</b>(const std::vector&lt; double &gt; &amp;link_flows_m3s) const (defined in <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>)</td><td class="entry"><a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a></td><td class="entry"></td></tr>
   <tr bgcolor="#f0f0f0" class="odd"><td class="entry"><b>node_concentration_kgm3</b>() const (defined in <a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a>)</td><td class="entry"><a class="el" href="class_epanet_chemical_model.html">EpanetChemicalModel</a></td><td class="entry"><span class="mlabel">inline</span></td></tr>
 </table></div><!-- contents -->

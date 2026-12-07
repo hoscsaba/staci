@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -142,13 +142,19 @@ STACI MATLAB interface</h1>
 <p>Quality and sensitivity calls require a converged hydraulic state:</p>
 <div class="fragment"><div class="line">quality = model.solveSteadyQuality(&quot;both&quot;);</div>
 <div class="line">sensitivity = model.hydraulicSensitivity(&quot;PIPE74&quot;, &quot;diameter_m&quot;);</div>
-</div><!-- fragment --><p>Sensitivity parameters currently supported are pipe <span class="tt">diameter_m</span>, pipe <span class="tt">friction_coeff</span>, and nodal <span class="tt">demand_m3s</span>. Result derivatives are returned for every link flow and node pressure head in consistent SI units.</p>
+</div><!-- fragment --><p><span class="tt">model.setSolverTolerances(head_m, mass_kgs)</span> changes the resident Newton solver's RMS head and continuity stopping tolerances without exporting an INP. Both arguments use SI units. It invalidates the previous hydraulic solution; call <span class="tt">solveHydraulics()</span> again. Use a relaxed continuity tolerance only as a documented numerical fallback and check its outputs against an independent solver. The paper's TT Pareto outage audit records every such retry.</p>
+<p>For pressure-driven demand after an outage, a junction may have positive requested demand but zero <b>delivered</b> demand and no incoming flow. The stationary chemical solver retains that junction's specified initial/source concentration (normally zero) instead of treating its requested demand as flow. A component with no hydraulic source has no reference head and must be excluded from the model being solved; its delivery is zero in service metrics.</p>
+<p>Sensitivity parameters currently supported are pipe <span class="tt">diameter_m</span>, pipe <span class="tt">friction_coeff</span>, and nodal <span class="tt">demand_m3s</span>. Result derivatives are returned for every link flow and node pressure head in consistent SI units.</p>
 <p>Build explicitly with <span class="tt">build_staci_mex()</span> or allow the first <span class="tt">StaciModel</span> constructor to build automatically. MATLAB, CMake, a C++17 compiler, Eigen3 and nlohmann/json are required. For a preconfigured build (including an explicit macOS SDK when needed), use CMake with <span class="tt">STACI_BUILD_MATLAB_MEX=ON</span>, build target <span class="tt">staci_mex</span>, and add the build's <span class="tt">matlab</span> directory to MATLAB's path. On Windows the CMake generator must be compatible with the installed MATLAB MEX compiler.</p>
 <p>Each MATLAB worker is a separate process. Parallel optimization workers must therefore construct their own <span class="tt">StaciModel</span>; a MEX handle cannot be shared between workers.</p>
 <h1 class="doxsection"><a class="anchor" id="validation-and-external-process-alternative"></a>
 Validation and external-process alternative</h1>
-<p>The in-memory interface is covered by <span class="tt">tests/matlab/run_matlab_tests.m</span> (six tests). The current MEX module was built and these tests passed in MATLAB R2026a on macOS arm64. Each build must match the MATLAB architecture.</p>
-<p>For a process-based call, including EPS, use <a href="../examples/integration/run_staci_cli.m">run_staci_cli.m</a> and <a href="../examples/integration/example_staci_cli.m">example_staci_cli.m</a>. This requires MATLAB's JVM but no MEX or Python. The separate <span class="tt">test_staci_cli_adapter('/absolute/path/staci')</span> checks successful steady/EPS runs, invalid input, timeouts and paths containing spaces. See <a class="el" href="md__r_e_a_d_m_e___d_e_v.html#matlab" title="MATLAB">README_DEV</a>README_DEV for usage and diagnostics. </p>
+<p>The in-memory interface is covered by <span class="tt">tests/matlab/run_matlab_tests.m</span> (seven tests). The current MEX module was built and these tests passed in MATLAB R2026a on macOS arm64. Each build must match the MATLAB architecture.</p>
+<p>For a process-based call, including EPS, use <a href="../examples/integration/run_staci_cli.m">run_staci_cli.m</a> and <a href="../examples/integration/example_staci_cli.m">example_staci_cli.m</a>. This requires MATLAB's JVM but no MEX or Python. The separate <span class="tt">test_staci_cli_adapter('/absolute/path/staci')</span> checks successful steady/EPS runs, invalid input, timeouts and paths containing spaces. See <a class="el" href="md__r_e_a_d_m_e___d_e_v.html#matlab" title="MATLAB">README_DEV</a>README_DEV for usage and diagnostics.</p>
+<h1 class="doxsection"><a class="anchor" id="paper-reproduction-using-this-interface"></a>
+Paper reproduction using this interface</h1>
+<p>The <a href="https://github.com/hoscsaba/Entropy_water_quality_paper_2026">entropy and water-quality paper repository</a> uses this resident MEX model for fixed-load pipe-sizing searches, stationary chlorine, ranking studies, and pipe-outage service. Its README maps the exact INPs, saved diameter vectors, figure scripts, and independent EPANET 2.2 checks. For exact reproduction, check out STACI commit <span class="tt">74d3660</span> and build its MEX source; older binaries do not expose <span class="tt">setSolverTolerances</span>. Later revisions may differ from the version used for the paper.</p>
+<p>The paper's <em>pressure anchor</em> is an optimization constraint on an ordinary zero-demand junction, not a STACI or EPANET fixed-head element. In nominal Anytown, two tank sites are anchors and the pump supplies demand. In nominal Balerma, R38 is an anchor while R43, R44 and R88 remain physical reservoirs. The corresponding failure replays restore the physical reservoirs and use pressure-driven demand. These model changes are made by the paper's scripts; the STACI hydraulic API itself applies the boundary types in the supplied INP. </p>
 </div></div><!-- contents -->
 <!-- start footer part -->
 <hr class="footer"/><address class="footer"><small>

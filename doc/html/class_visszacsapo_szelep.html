@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -197,6 +197,16 @@ void&#160;</td><td class="memItemRight"><b>Set_tt_end</b> (double tmp)</td></tr>
 void&#160;</td><td class="memItemRight"><b>Set_enabled</b> (bool value)</td></tr>
 <tr class="memitem:ae15a64229c9ddc1b4b09b8e5b5803c1c pub_methods_class_agelem" id="r_ae15a64229c9ddc1b4b09b8e5b5803c1c"><td class="memItemLeft">
 virtual bool&#160;</td><td class="memItemRight"><b>Is_enabled</b> () const</td></tr>
+<tr class="memitem:af69252456ca47d966c99412aefc27bad pub_methods_class_agelem" id="r_af69252456ca47d966c99412aefc27bad"><td class="memItemLeft">
+void&#160;</td><td class="memItemRight"><b>SetClosedLinkRegularization</b> (bool value)</td></tr>
+<tr class="memitem:a57e276d562ebef1e07043eabbd4ec87f pub_methods_class_agelem" id="r_a57e276d562ebef1e07043eabbd4ec87f"><td class="memItemLeft">
+bool&#160;</td><td class="memItemRight"><b>HasClosedLinkRegularization</b> () const</td></tr>
+<tr class="memitem:af845b2eedec3708117198a32a023215f pub_methods_class_agelem" id="r_af845b2eedec3708117198a32a023215f"><td class="memItemLeft">
+double&#160;</td><td class="memItemRight"><b>ClosedLinkResistance</b> () const</td></tr>
+<tr class="memitem:a003503a57e9bb4c5d6498b09b22a3931 pub_methods_class_agelem" id="r_a003503a57e9bb4c5d6498b09b22a3931"><td class="memItemLeft">
+double&#160;</td><td class="memItemRight"><b>ClosedLinkResidual</b> (const vector&lt; double &gt; &amp;x) const</td></tr>
+<tr class="memitem:a66a17fc770c5949921b765f5cca59444 pub_methods_class_agelem" id="r_a66a17fc770c5949921b765f5cca59444"><td class="memItemLeft">
+vector&lt; double &gt;&#160;</td><td class="memItemRight"><b>ClosedLinkDerivative</b> () const</td></tr>
 <tr class="memitem:a0fe1b2066bfd416f6568a4e09e6375b6 pub_methods_class_agelem" id="r_a0fe1b2066bfd416f6568a4e09e6375b6"><td class="memItemLeft">
 vector&lt; double &gt;&#160;</td><td class="memItemRight"><b>interp</b> (const vector&lt; double &gt; &amp;x, const vector&lt; double &gt; &amp;y, const vector&lt; double &gt; &amp;xg)</td></tr>
 <tr class="memdesc:a0fe1b2066bfd416f6568a4e09e6375b6 pub_methods_class_agelem"><td class="mdescLeft">&#160;</td><td class="mdescRight">Matlab-szeru linearis interpolacio. <br /></td></tr>
@@ -320,6 +330,8 @@ double&#160;</td><td class="memItemRight"><b>user1</b></td></tr>
 double&#160;</td><td class="memItemRight"><b>user2</b></td></tr>
 <tr class="memitem:a8b42504fdac953be2c423cfc3a1fa2d8 pro_attribs_class_agelem" id="r_a8b42504fdac953be2c423cfc3a1fa2d8"><td class="memItemLeft">
 bool&#160;</td><td class="memItemRight"><b>enabled</b></td></tr>
+<tr class="memitem:a659017d8286c571d7f467b00ae46972c pro_attribs_class_agelem" id="r_a659017d8286c571d7f467b00ae46972c"><td class="memItemLeft">
+bool&#160;</td><td class="memItemRight"><b>closed_link_regularization</b> = false</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="afff911623176627990f495482ccfbce8" name="afff911623176627990f495482ccfbce8"></a>

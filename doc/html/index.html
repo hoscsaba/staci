@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -105,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div class="textblock"><p><a class="anchor" id="md__r_e_a_d_m_e"></a></p>
 <p>STACI is a command-line simulator for steady-state hydraulic and transport calculations in pressurized and open-channel networks. Its native network and result format is XML-based <span class="tt">.spr</span>; EPANET <span class="tt">.inp</span> network files can also be imported, modified, exported, and used for extended-period simulations.</p>
 <p>The project is written in C++17 and built with CMake. It supports GCC and Clang on Linux and macOS, and MSVC on Windows. The numerical solver uses UMFPACK from SuiteSparse.</p>
+<p>For the published water-distribution design study, see the <a href="https://github.com/hoscsaba/Entropy_water_quality_paper_2026">paper reproduction repository</a> and this project's <a class="el" href="dir_363c7dd63633bc0b67762e7ff7b5a8f6.html" title="/Users/hoscsaba/Documents/GitHub/staci/matlab/README.md">MATLAB interface guide</a>. The paper used STACI commit <span class="tt">74d3660</span>; select that revision when reproducing its exact numerical record. The current <span class="tt">master</span> branch contains subsequent maintenance.</p>
 <p>Compared with EPANET's water-distribution focus, STACI additionally provides:</p>
 <ul>
 <li>native stationary open-channel elements with rectangular, circular and arbitrary cross-sections, plus overflow/weir elements;</li>
@@ -114,6 +115,9 @@ document.addEventListener('DOMContentLoaded', () => {
 </ul>
 <h1 class="doxsection"><a class="anchor" id="table-of-contents"></a>
 Table of contents</h1>
+<ul>
+<li><a class="el" href="#license" title="License">License</a>License</li>
+</ul>
 <ul>
 <li><a class="el" href="#standalone-programs" title="Standalone programs">Standalone programs</a>Standalone programs</li>
 </ul>
@@ -169,11 +173,18 @@ Table of contents</h1>
 <li><a class="el" href="#tests" title="Tests">Tests</a>Tests</li>
 </ul>
 <ul>
+<li><a class="el" href="#tracer-residence-time-and-chlorine" title="Tracer, residence time and chlorine">Quality examples: tracer, residence time and chlorine</a>Quality examples: tracer, residence time and chlorine</li>
+</ul>
+<ul>
+<li><a class="el" href="md_doc_2index.html" title="STACI documentation">Documentation index</a></li>
 <li><a class="el" href="#further-documentation-and-examples" title="Further documentation and examples">Further documentation and examples</a>Further documentation and examples</li>
 </ul>
 <ul>
 <li><a class="el" href="#epanet-hydraulic-support-and-current-validation" title="EPANET hydraulic support and current validation">EPANET support, GUI diagnostics, solver settings and validation</a>EPANET support, GUI diagnostics, solver settings and validation</li>
 </ul>
+<h1 class="doxsection"><a class="anchor" id="license"></a>
+License</h1>
+<p>STACI is distributed under the GNU General Public License, version 2 (GPL-2.0); see [LICENSE](LICENSE). Third-party libraries are installed separately and retain their own licenses. The public benchmark networks in <span class="tt">tests/public_networks/</span> retain their source terms; see that directory's README and license notices.</p>
 <h1 class="doxsection"><a class="anchor" id="standalone-programs"></a>
 Standalone programs</h1>
 <table class="markdownTable">
@@ -323,6 +334,7 @@ Usage</h1>
 <h2 class="doxsection"><a class="anchor" id="staci-hydraulic-solver"></a>
 staci hydraulic solver</h2>
 <p>Use <span class="tt">staci</span> to solve steady hydraulics, calculate transport and sensitivities, inspect or modify network properties, and convert networks. It also supports EPANET extended-period hydraulics and steady water-quality calculations.</p>
+<p>For a <b>pressure-only anchor</b> in an EPANET-compatible INP, use a zero-demand junction connected to the physical network, and impose its target total-head band as an external design or calibration constraint. The junction is not a reservoir: it cannot inject or absorb water. The same INP is accepted by the steady hydraulic, residence-time, steady-quality, split and calibration executables. In calibration, include the anchor node as a pressure measurement and select the physical pipes with <span class="tt">type_of_pipe_selection: "list"</span> and <span class="tt">pipe_ids</span>; a virtual connector should not become a diameter decision variable. For partitioning, the connector remains a topological link, so interpret its community assignment accordingly. <span class="tt">pressure_anchor_all_modules</span> checks this shared behavior. A real tank or balancing reservoir with nonzero exchange must remain an EPANET tank or reservoir and is a different physical model.</p>
 <div class="fragment"><div class="line">./build/staci --help</div>
 <div class="line"> </div>
 <div class="line"># Copy a sample: a steady solve writes results back into the native SPR file.</div>
@@ -349,12 +361,14 @@ staci hydraulic solver</h2>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><span class="tt">staci --epanet-eps FILE.inp -o PREFIX</span>  </td><td class="markdownTableBodyNone">Run extended-period hydraulics; write HDF5, metadata and CSV results  </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><span class="tt">staci -t FILE</span>  </td><td class="markdownTableBodyNone">Calculate residence time  </td></tr>
+<td class="markdownTableBodyNone"><span class="tt">staci --quality CONTROL.json</span>  </td><td class="markdownTableBodyNone">Tracer, water age or first-order chlorine; steady or EPS  </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><span class="tt">staci -c FILE</span>  </td><td class="markdownTableBodyNone">Calculate concentration transport  </td></tr>
+<td class="markdownTableBodyNone"><span class="tt">staci -t FILE</span>  </td><td class="markdownTableBodyNone">Legacy residence-time transport; for new INP jobs use JSON quality controls  </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><span class="tt">staci -r FILE -e ID -p PROPERTY</span>  </td><td class="markdownTableBodyNone">Calculate parameter sensitivity  </td></tr>
+<td class="markdownTableBodyNone"><span class="tt">staci -c FILE</span>  </td><td class="markdownTableBodyNone">Calculate concentration transport  </td></tr>
 <tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">staci -r FILE -e ID -p PROPERTY</span>  </td><td class="markdownTableBodyNone">Calculate parameter sensitivity  </td></tr>
+<tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><span class="tt">staci --steady-quality FILE.inp -o PREFIX</span>  </td><td class="markdownTableBodyNone">Solve asymptotic water quality for fixed hydraulics  </td></tr>
 </table>
 <p>An INP initial-state solve and an EPS run can be launched as follows:</p>
@@ -362,6 +376,28 @@ staci hydraulic solver</h2>
 <div class="line">./build/staci --epanet-eps tests/epanet_eps_smoke.inp -o /absolute/path/results/smoke</div>
 </div><!-- fragment --><p>Create the output parent directory first. INP hydraulic solves preserve input bytes and write SI results in <span class="tt">&lt;network&gt;.inp.hydraulics.json</span>. Native SPR solves can update results inside the input file; work on a copy when preserving an original model. EPS uses a result prefix and writes CSV/JSON metadata plus HDF5 when enabled. Use network IDs exactly as listed by <span class="tt">-l</span>. Property units are command/property-specific: native demand properties use m³/h, while machine-readable hydraulic exports use SI m³/s.</p>
 <p>Hydraulic runs produce <span class="tt">.ros</span> logs, <span class="tt">.rps</span> progress files and <span class="tt">.rrs</span> convergence markers beside the input. See the <a class="el" href="md_doc_2staci__usage.html" title="STACI usage reference">full usage reference</a> for property names and units, transport settings, EPS controls, quality calculations, EPANET compatibility, all options and output files.</p>
+<h2 class="doxsection"><a class="anchor" id="tracer-residence-time-and-chlorine"></a>
+Tracer, residence time and chlorine</h2>
+<p>Use schema-3 JSON controls for new quality jobs. From the repository root:</p>
+<div class="fragment"><div class="line">./build/staci --quality examples/quality/tracer-steady.json</div>
+<div class="line">./build/staci --quality examples/quality/tracer-eps.json</div>
+<div class="line">./build/staci --quality examples/quality/residence-steady.json</div>
+<div class="line">./build/staci --quality examples/quality/residence-eps.json</div>
+<div class="line">./build/staci --quality examples/quality/chlorine-steady.json</div>
+<div class="line">./build/staci --quality examples/quality/chlorine-eps.json</div>
+</div><!-- fragment --><p>These six self-contained examples share <span class="tt">examples/quality/network.inp</span> and write separate directories below <span class="tt">examples/quality/results/</span>. Paths inside quality JSON are relative to the <b>JSON file</b>, not the shell working directory.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Case  </th><th class="markdownTableHeadNone">Steady inputs beyond common fields  </th><th class="markdownTableHeadNone">Additional EPS inputs  </th><th class="markdownTableHeadNone">Output unit  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">tracer</span>  </td><td class="markdownTableBodyNone"><span class="tt">source_node</span>: junction, reservoir or tank ID  </td><td class="markdownTableBodyNone"><span class="tt">tmax_s</span>, <span class="tt">dt_s</span>  </td><td class="markdownTableBodyNone">% marked water  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">water_age</span>  </td><td class="markdownTableBodyNone">None  </td><td class="markdownTableBodyNone"><span class="tt">tmax_s</span>, <span class="tt">dt_s</span>  </td><td class="markdownTableBodyNone">seconds  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt">chlorine</span>  </td><td class="markdownTableBodyNone"><span class="tt">bulk_decay_per_day</span>, <span class="tt">wall_decay_m_per_day</span>; optional initial concentration and sources  </td><td class="markdownTableBodyNone"><span class="tt">tmax_s</span>, <span class="tt">dt_s</span>  </td><td class="markdownTableBodyNone">kg/m3  </td></tr>
+</table>
+<p>Steady solves the initial hydraulic state's quality balance directly. EPS uses integer-second end time and maximum quality step/output interval. Beyond the INP DURATION it holds the last hydraulic state; tank-limit stops produce partial results (exit 3). Chlorine coefficients follow EPANET signs: <b>negative decay, positive growth, zero off</b>, with units 1/day and m/day. Chlorine input source concentrations use mg/L; output uses kg/m3.</p>
+<p>Read <a class="el" href="dir_01b915f14246faaef429bfde1fb31706.html" title="/Users/hoscsaba/Documents/GitHub/staci/examples/quality/README.md">the worked examples</a>, <a class="el" href="md_doc_2quality__control.html" title="JSON quality control (schema 3)">the complete JSON contract</a>, and <a class="el" href="md_doc_2s24__v3__workflow.html" title="S24_V3: closed-valve worked example">the S24_V3 walkthrough</a>. Inspect warnings and per-element statuses: a completed solve does not establish physical supply in isolated parts.</p>
 <h2 class="doxsection"><a class="anchor" id="staci_split"></a>
 staci_split</h2>
 <p>Use <span class="tt">staci_split</span> to divide a network into communities or select sensor locations. Use <b><span class="tt">--settings file.xml</span> or <span class="tt">--settings file.json</span></b> to choose settings; the network path is set by <span class="tt">fname</span> inside that file. The optional <span class="tt">--seed</span> argument makes the optimizer's random choices reproducible. Without <span class="tt">--settings</span>, it loads <span class="tt">staci_split_settings.xml</span>, or <span class="tt">staci_split_settings.json</span> if XML is absent. See <a class="el" href="md_doc_2json__inputs.html" title="JSON auxiliary inputs">JSON input formats</a> for all auxiliary input schemas.</p>
@@ -382,7 +418,8 @@ staci_split</h2>
 <div class="line">  &lt;<span class="keywordtype">pcross</span>&gt;0.8&lt;/<span class="keywordtype">pcross</span>&gt;</div>
 <div class="line">&lt;/<span class="keywordtype">settings</span>&gt;</div>
 </div><!-- fragment --><p><span class="tt">modularity</span> partitions the graph into <span class="tt">n_comm</span> communities. Its weights can be <span class="tt">topology</span>, <span class="tt">dp</span> or <span class="tt">sensitivity</span>; sensitivity weighting additionally uses <span class="tt">weight_type_mod</span>. The alternative objectives <span class="tt">A-optimality</span> and <span class="tt">D-optimality</span> select sensor locations using sensitivity-based criteria, with <span class="tt">weight_type</span> set to <span class="tt">friction_coeff</span>, <span class="tt">diameter</span> or <span class="tt">demand</span>. The population size, generation count and mutation/crossover probabilities above are demonstration settings, not a convergence recommendation.</p>
-<p>Results include <span class="tt">membership.txt</span> and the configured optimization log; sensitivity modes also write matrix files. Use a separate working directory for each project because these output names are reused.</p>
+<p>For DMA design, <span class="tt">cut_mode</span> is <span class="tt">any_link</span> (default) or <span class="tt">valves_only</span>. <span class="tt">balance_type</span> is <span class="tt">degree</span> (default) or <span class="tt">demand</span> for positive base-consumption balancing. These settings apply to modularity partitioning. The result does not require each DMA to have an independent supply and does not decide which boundary should be closed or metered.</p>
+<p>Results include <span class="tt">membership.txt</span>, <span class="tt">boundary_links.csv</span> and the configured optimization log; sensitivity modes also write matrix files. Use a separate working directory for each project because these output names are reused.</p>
 <p>With optimizers and testing enabled, CMake prepares a runnable example:</p>
 <div class="fragment"><div class="line">(cd build/optimizer-tests/split &amp;&amp; ../../staci_split --seed 12345)</div>
 </div><!-- fragment --><p>See the <a href="tests/staci_split_settings.xml.in">settings template</a> and <a class="el" href="md_doc_2staci__split__manual.html" title="Hidraulikus hálózat részekre bontása">splitter manual (Hungarian)</a> for further details. CMake resolves the <span class="tt">@...@</span> paths in the template when generating the example.</p>

@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -108,8 +108,8 @@ document.addEventListener('DOMContentLoaded', () => {
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a1ce51e274632b2639b569cbb9abd65b1" id="r_a1ce51e274632b2639b569cbb9abd65b1"><td class="memItemLeft"><a id="a1ce51e274632b2639b569cbb9abd65b1" name="a1ce51e274632b2639b569cbb9abd65b1"></a>
-&#160;</td><td class="memItemRight"><b>EpanetChemicalModel</b> (std::vector&lt; <a class="el" href="struct_epanet_chemical_node.html">EpanetChemicalNode</a> &gt; nodes, std::vector&lt; <a class="el" href="struct_epanet_chemical_link.html">EpanetChemicalLink</a> &gt; links, double quality_timestep_s, double concentration_tolerance=1.0e-12)</td></tr>
+<tr class="memitem:af74fc7b9fae7d9d82838fbe70fea81a1" id="r_af74fc7b9fae7d9d82838fbe70fea81a1"><td class="memItemLeft"><a id="af74fc7b9fae7d9d82838fbe70fea81a1" name="af74fc7b9fae7d9d82838fbe70fea81a1"></a>
+&#160;</td><td class="memItemRight"><b>EpanetChemicalModel</b> (std::vector&lt; <a class="el" href="struct_epanet_chemical_node.html">EpanetChemicalNode</a> &gt; nodes, std::vector&lt; <a class="el" href="struct_epanet_chemical_link.html">EpanetChemicalLink</a> &gt; links, double quality_timestep_s, double concentration_tolerance=1.0e-12, bool conservative_transport=false, bool age_tracking=false, bool exact_first_order=false)</td></tr>
 <tr class="memitem:a2bb6b9e4be144874c4c0bacdcb1e5f02" id="r_a2bb6b9e4be144874c4c0bacdcb1e5f02"><td class="memItemLeft"><a id="a2bb6b9e4be144874c4c0bacdcb1e5f02" name="a2bb6b9e4be144874c4c0bacdcb1e5f02"></a>
 void&#160;</td><td class="memItemRight"><b>advance</b> (double duration_s, const std::vector&lt; double &gt; &amp;link_flows_m3s, const std::vector&lt; double &gt; &amp;external_inflows_m3s, const std::vector&lt; <a class="el" href="struct_epanet_chemical_source.html">EpanetChemicalSource</a> &gt; &amp;sources)</td></tr>
 <tr class="memitem:a5d8815443614b714659aa1cd073817ef" id="r_a5d8815443614b714659aa1cd073817ef"><td class="memItemLeft"><a id="a5d8815443614b714659aa1cd073817ef" name="a5d8815443614b714659aa1cd073817ef"></a>

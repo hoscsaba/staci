@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -115,7 +115,7 @@ Run the integration tests</h1>
 </div><!-- fragment --><p><span class="tt">calibration_anytown_example</span> runs the three-period, 43-pipe Anytown example, regenerates its synthetic data in isolation, checks two explicitly selected diameters within 1% and measured/computed values within 0.1 m, and verifies source preservation. This checks calibration behavior, not independent EPANET agreement. See <a class="el" href="dir_f4701f1f9f1c5df17a5624015f63ff9f.html" title="/Users/hoscsaba/Documents/GitHub/staci/examples/calibration/anytown/README.md">the example</a>.</p>
 <p>The focused steady-quality checks can be run separately:</p>
 <div class="fragment"><div class="line">ctest --test-dir build -R epanet_steady_quality --output-on-failure</div>
-</div><!-- fragment --><p>They verify the sparse equations against closed-form pipe/mixing results, compare the asymptotic result with the existing 24-hour time-marching AGE and CHEMICAL models, and compare analytic diameter sensitivities with centered finite differences. The readable benchmark log is <span class="tt">build/steady-quality-test/steady-quality-test.log</span>.</p>
+</div><!-- fragment --><p>They verify the sparse equations against closed-form pipe/mixing results, compare the asymptotic result with the existing 24-hour time-marching AGE and CHEMICAL models, verify that a zero-flow pressure anchor preserves its initial quality without changing served nodes, and compare analytic diameter sensitivities with centered finite differences. The readable benchmark log is <span class="tt">build/steady-quality-test/steady-quality-test.log</span>.</p>
 <p>The portable Python test runner recursively tests every <span class="tt">.spr</span> and <span class="tt">.inp</span> file under <span class="tt">tests/</span>. It uses copies below <span class="tt">tests/test-results/</span>, so hydraulic calculations never overwrite the original test networks. The runner also tests <span class="tt">staci_calibrate</span> and runs <span class="tt">staci_split</span> on the large LOV network with both two and three requested segments. On Linux and macOS:</p>
 <div class="fragment"><div class="line">python3 tests/run_tests.py --binary ./build/staci</div>
 </div><!-- fragment --><p>On Windows:</p>
@@ -213,7 +213,30 @@ Chemical EPS and integration regressions (2026-10-02)</h1>
 <h1 class="doxsection"><a class="anchor" id="json-auxiliary-inputs-1"></a>
 JSON auxiliary inputs</h1>
 <p>The suite includes <span class="tt">json_auxiliary_inputs</span>; the shared diagnostic regression checks the XML/JSON field diagnostic. The complete suite was rerun successfully during the <a class="el" href="md_doc_2package__validation.html" title="Package validation">package audit</a>, including the independent EPANET reference tests.</p>
-<p><span class="tt">json_auxiliary_inputs</span> compares seeded XML/JSON optimizer output, retains the legacy CSV regression, exercises JSON measurements and default discovery, case-insensitive extensions, invalid settings/measurements and <span class="tt">staci -i</span> JSON initialization. The initial-value regression also verifies that unknown IDs produce an input error, so a silently ignored <span class="tt">-i</span> cannot pass the test. See <a class="el" href="md_doc_2json__inputs.html" title="JSON auxiliary inputs">JSON input formats</a> and <a href="../examples/config">examples/config</a>. </p>
+<p><span class="tt">json_auxiliary_inputs</span> compares seeded XML/JSON optimizer output, retains the legacy CSV regression, exercises JSON measurements and default discovery, case-insensitive extensions, invalid settings/measurements and <span class="tt">staci -i</span> JSON initialization. The initial-value regression also verifies that unknown IDs produce an input error, so a silently ignored <span class="tt">-i</span> cannot pass the test. See <a class="el" href="md_doc_2json__inputs.html" title="JSON auxiliary inputs">JSON input formats</a> and <a href="../examples/config">examples/config</a>.</p>
+<h1 class="doxsection"><a class="anchor" id="mandatory-s24_v3-release-regression"></a>
+Mandatory S24_V3 release regression</h1>
+<p>Every release must pass the full CTest suite and <span class="tt">tests/check_ci_test_results.py</span> on its JUnit report. The release workflow enforces this before packaging on Linux, macOS and Windows. <span class="tt">s24_v3_flushing</span> and <span class="tt">s24_v3_partition</span> are required even if an optimizer-disabled configuration would omit the latter. Missing, skipped or failed tests block packaging.</p>
+<p>The byte-preserved input and case documentation are in <span class="tt">tests/regressions/s24_v3/</span>. For a focused local run (optimizers enabled):</p>
+<div class="fragment"><div class="line">ctest --test-dir build -C Release -R s24_v3 --output-on-failure --no-tests=error</div>
+</div><!-- fragment --><p>The standalone generic network sweep excludes this isolated-terminal fixture; its dedicated CTest cases exercise flushing and topology-only partitioning with the original closed valve, including explicit rejection of isolated flushing.</p>
+<h2 class="doxsection"><a class="anchor" id="closed-link-isolation-in-hydraulics"></a>
+Closed-link isolation in hydraulics</h2>
+<p><span class="tt">s24_v3_hydraulics</span> and <span class="tt">isolated_hydraulics</span> are mandatory release tests. The original S24_V3 now converges in the STACI steady solver, preserving its closed 470690 valve and emitting <span class="tt">HYDRAULICS.ISOLATED_COMPONENT</span> for 470690B. The latter test covers multi-node islands, closed pipes/valves/pumps, positive demand, normal open/supplied cases and rejection of physically disconnected inputs.</p>
+<p>When closed boundaries isolate a component from reference heads, those boundaries use EPANET 2.2's large linear resistance (CBIG=1e8 in EPANET internal units, converted to STACI head/mass-flow units). Other closed pipes/TCVs keep their exact-zero-flow treatment. This is numerical regularization, not actual supply: isolated heads and any artificial flow through closed boundaries must not be interpreted as physically valid service. Warnings use the standard diagnostics API, appear on stderr and in JSONL, and do not by themselves change the exit code. Actual nonconvergence and physically source-free components remain errors.</p>
+<h2 class="doxsection"><a class="anchor" id="shared-application-isolation-behavior"></a>
+Shared application isolation behavior</h2>
+<p><span class="tt">suite_isolation</span> exercises the common <span class="tt">HYDRAULICS.ISOLATED_COMPONENT</span> warning and numerical regularization through steady hydraulics, residence time, steady quality, EPS, hydraulic partitioning, calibration and flushing. It also checks that flushing retains the complete input instead of removing isolated terminals. <span class="tt">s24_v3_calibration</span> runs the original S24_V3 through a small calibration execution test with a synthetic single-period target; this is not a validated calibration. Both tests are required by the release gate.</p>
+<p>All hydraulic consumers call <span class="tt">Staci::solve_system()</span>. Topology-only partitioning does not call a hydraulic solver and therefore does not emit a hydraulic isolation warning. Application validity checks remain: an isolated flushing outlet is rejected, negative pressure invalidates a flushing result, and true solver nonconvergence is not converted into success.</p>
+<p>Tracer release checks: <span class="tt">tracer_transport</span>, <span class="tt">tracer_modes</span>, and <span class="tt">s24_v3_tracer</span> are mandatory. See <a class="el" href="md_doc_2tracer.html" title="Passive tracer quality">tracer.md</a> for scope and numerical assumptions.</p>
+<p>Water-age release checks: <span class="tt">age_transport</span>, <span class="tt">age_modes</span>, and <span class="tt">s24_v3_age</span> are mandatory. They cover analytical residence times, tank age-moment balance, unbounded steady ages and finite EPS ageing in the S24_V3 isolated region.</p>
+<p>Schema-3 quality release checks: <span class="tt">quality_control</span> and <span class="tt">s24_v3_quality_control</span> exercise the six steady/EPS modes, bulk/wall chlorine decay, held hydraulic horizons and partial tank-limit stops.</p>
+<p>For all shared-quality checks (including S24_V3):</p>
+<div class="fragment"><div class="line">ctest --test-dir build -C Release -R &#39;^(quality_control|s24_v3_quality_control|age_transport|age_modes|s24_v3_age|tracer_transport|tracer_modes|s24_v3_tracer)$&#39; --output-on-failure --no-tests=error</div>
+</div><!-- fragment --><p>A release requires the complete suite, not this selection:</p>
+<div class="fragment"><div class="line">ctest --test-dir build -C Release --output-on-failure --output-junit release-tests.xml</div>
+<div class="line">python3 tests/check_ci_test_results.py build/release-tests.xml</div>
+</div><!-- fragment --><p>Use optimizers and the pinned EPANET reference dependencies. Missing/skipped required tests fail the gate. Signed chlorine checks include negative decay, zero reaction, positive growth and rejection of unstable steady growth. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 <!-- start footer part -->

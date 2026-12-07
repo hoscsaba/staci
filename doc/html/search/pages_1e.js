@@ -1,5 +1,4 @@
 var searchData=
 [
-  ['your_20own_20network_0',['Start a calibration with your own network',['../md_doc_2calibration__quickstart.html',1,'']]],
-  ['your_20real_20job_1',['2. Prepare a separate directory for your real job',['../md_doc_2calibration__quickstart.html#autotoc_md2-prepare-a-separate-directory-for-your-real-job',1,'']]]
+  ['xml_20felépítése_0',['A &lt;span class=&quot;tt&quot;&gt;staci_split_settings.xml&lt;/span&gt; felépítése',['../md_doc_2staci__split__manual.html#a-staci_split_settingsxml-felépítése',1,'']]]
 ];

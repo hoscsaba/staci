@@ -1,12 +1,22 @@
 var searchData=
 [
-  ['warning_0',['warning',['../class_csatorna.html#ac2000669171af7d8fa5f447cb8aa231d',1,'Csatorna']]],
-  ['water_20quality_20solution_1',['Steady water-quality solution',['../md_doc_2staci__usage.html#steady-water-quality-solution',1,'']]],
-  ['wavefilt_2',['wavefilt',['../classwavefilt.html',1,'']]],
-  ['web_20application_20remote_20calls_3',['Web application / remote calls',['../md__r_e_a_d_m_e___d_e_v.html#web-application--remote-calls',1,'']]],
-  ['windows_4',['Build on Windows',['../index.html#build-on-windows',1,'']]],
-  ['with_20spr_20or_20epanet_20inp_20networks_5',['Calibration with SPR or EPANET INP networks',['../md_doc_2calibration.html',1,'']]],
-  ['with_20your_20own_20network_6',['Start a calibration with your own network',['../md_doc_2calibration__quickstart.html',1,'']]],
-  ['work_7',['EPANET–STACI compatibility status and remaining work',['../md_doc_2staci__usage.html#epanetstaci-compatibility-status-and-remaining-work',1,'']]],
-  ['worked_20example_3a_20three_20hydrants_20on_20a_20branched_20network_8',['Worked example: three hydrants on a branched network',['../dir_d2e741a8a412b7f201cde4c97a4d3aac.html#worked-example-three-hydrants-on-a-branched-network',1,'']]]
+  ['val_5fand_5fid_0',['val_and_ID',['../structval__and___i_d.html',1,'']]],
+  ['val_5fand_5fid_5fand_5fcomm_1',['val_and_ID_and_comm',['../structval__and___i_d__and__comm.html',1,'']]],
+  ['validate_20staci_20against_20official_20epanet_202_202_2',['Validate STACI against official EPANET 2.2',['../md_doc_2testing.html#validate-staci-against-official-epanet-22',1,'']]],
+  ['validation_3',['Validation',['../md_doc_2anytown__physical__model.html#validation',1,'']]],
+  ['validation_4',['validation',['../index.html#epanet-hydraulic-support-and-current-validation',1,'EPANET hydraulic support and current validation'],['../md_doc_2package__validation.html',1,'Package validation']]],
+  ['validation_20and_20external_20process_20alternative_5',['Validation and external-process alternative',['../dir_363c7dd63633bc0b67762e7ff7b5a8f6.html#validation-and-external-process-alternative',1,'']]],
+  ['validation_20and_20known_20limits_6',['Validation and known limits',['../md__r_e_a_d_m_e___d_e_v.html#validation-and-known-limits',1,'']]],
+  ['validity_7',['Closed boundaries and quality validity',['../md_doc_2diagnostics.html#closed-boundaries-and-quality-validity',1,'']]],
+  ['values_8',['Hydraulic initial values',['../md_doc_2json__inputs.html#hydraulic-initial-values',1,'']]],
+  ['valve_20emitter_20pda_20support_9',['Historical first-error categories (before valve/emitter/PDA support)',['../md_doc_2error__classification.html#historical-first-error-categories-before-valveemitterpda-support',1,'']]],
+  ['valve_20worked_20example_10',['S24_V3: closed-valve worked example',['../md_doc_2s24__v3__workflow.html',1,'']]],
+  ['valves_11',['EPANET valves',['../md_doc_2epanet__valves.html',1,'']]],
+  ['vegakna_12',['Vegakna',['../class_vegakna.html',1,'']]],
+  ['verification_13',['Verification',['../md_doc_2epanet__pressure__elements.html#verification',1,'']]],
+  ['verification_14',['Errors and verification',['../md_doc_2json__inputs.html#errors-and-verification',1,'']]],
+  ['verification_202026_2010_2002_15',['verification 2026 10 02',['../dir_50a2aaf16926734421f021d7ec4de7b5.html#current-numerical-verification-2026-10-02',1,'Current numerical verification (2026-10-02)'],['../md_doc_2epanet__valves.html#current-verification-2026-10-02',1,'Current verification (2026-10-02)']]],
+  ['verify_20or_20troubleshoot_16',['How to verify or troubleshoot',['../md_doc_2ci__performance.html#how-to-verify-or-troubleshoot',1,'']]],
+  ['versus_20staci_20eps_17',['Official EPANET versus STACI EPS',['../dir_8976e5d03119516083eaca3ddca61311.html#official-epanet-versus-staci-eps',1,'']]],
+  ['visszacsaposzelep_18',['VisszacsapoSzelep',['../class_visszacsapo_szelep.html',1,'']]]
 ];

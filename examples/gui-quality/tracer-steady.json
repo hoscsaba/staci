@@ -1,0 +1,8 @@
+{
+  "schema_version": 3,
+  "inp_name": "network.inp",
+  "case_type": "tracer",
+  "mode": "steady",
+  "source_node": "R1",
+  "output_folder": "results/tracer-steady"
+}

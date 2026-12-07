@@ -30,3 +30,24 @@ staci --epanet-eps ky16.inp -o ky16 --head-tolerance-m 0.0001 --mass-tolerance-k
 ```
 
 The `solver_options` integration test checks help and invalid values in all four applications, and exercises default, strict and iteration-limited ky16 simulations.
+
+## Closed boundaries and quality validity
+
+All hydraulic consumers share `HYDRAULICS.ISOLATED_COMPONENT`: when closed
+boundaries isolate nodes from head references, EPANET-style large resistance
+regularization permits a numerical result and reports the affected elements.
+`HYDRAULICS.REGULARIZED_CLOSED_FLOW` identifies artificial closed-boundary flow.
+Neither the isolated heads nor that flow establishes physical service.
+Actual nonconvergence and source-free disconnected components remain errors.
+Topology-only partitioning does not solve hydraulics and needs no such warning.
+
+`HYDRAULICS.NEGATIVE_PRESSURE` may accompany a successful hydraulic calculation.
+Flushing adds its own feasibility checks: negative pressures or an isolated
+selected outlet invalidate the affected result. See [flushing](flushing.md).
+
+Quality transport suppresses closed-link artificial flow (`QUALITY.CLOSED_FLOW`).
+Steady tracer may retain initial values in no-exchange regions (`QUALITY.STAGNANT`);
+steady age is unbounded there (`QUALITY.AGE_UNBOUNDED`, null/NaN). EPS follows
+stored water over time. `QUALITY.TANK_LIMIT_HOLD` stops quality EPS with exit 3
+and partial output when held hydraulic flows would exceed tank limits.
+See [quality controls](quality_control.md) for chlorine and tank assumptions.

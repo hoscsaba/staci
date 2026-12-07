@@ -65,8 +65,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <span class="left">
           <span id="MSearchSelect" class="search-icon" onmouseover="return searchBox.OnSearchSelectShow()" onmouseout="return searchBox.OnSearchSelectHide()"><span class="search-icon-dropdown"></span></span>
           <input type="text" id="MSearchField" value="" placeholder="Search" accesskey="S"
-               onfocus="searchBox.OnSearchFieldFocus(true)" 
-               onblur="searchBox.OnSearchFieldFocus(false)" 
+               onfocus="searchBox.OnSearchFieldFocus(true)"
+               onblur="searchBox.OnSearchFieldFocus(false)"
                onkeyup="searchBox.OnSearchFieldChange(event)"/>
           </span><span class="right">
             <a id="MSearchClose" href="javascript:searchBox.CloseResultsWindow()"><div id="MSearchCloseImg" class="close-icon"></div></a>
@@ -126,7 +126,12 @@ Hydraulic solver options</h1>
 <p>All four applications accept <span class="tt">--head-tolerance-m VALUE</span>, <span class="tt">--mass-tolerance-kg-s VALUE</span> and <span class="tt">--max-iterations INTEGER</span>, including <span class="tt">--option=value</span> syntax. Values must be positive and finite; iteration counts must be integers. Invalid values produce <span class="tt">CLI_ARGUMENT</span> and exit code 2. CLI values override input settings and application solver settings.</p>
 <p>For INP files the default head residual limit is <b>0.0001 m (0.1 mm)</b> and the continuity residual limit is <b>1e-8 kg/s</b>. The head limit applies to the RMS equation residual, not the largest individual residual or the difference from an EPANET result. Existing explicit SPR settings remain in effect unless overridden. The iteration limit remains the input setting.</p>
 <div class="fragment"><div class="line">staci --epanet-eps ky16.inp -o ky16 --head-tolerance-m 0.0001 --mass-tolerance-kg-s 1e-8 --max-iterations 100</div>
-</div><!-- fragment --><p>The <span class="tt">solver_options</span> integration test checks help and invalid values in all four applications, and exercises default, strict and iteration-limited ky16 simulations. </p>
+</div><!-- fragment --><p>The <span class="tt">solver_options</span> integration test checks help and invalid values in all four applications, and exercises default, strict and iteration-limited ky16 simulations.</p>
+<h1 class="doxsection"><a class="anchor" id="closed-boundaries-and-quality-validity"></a>
+Closed boundaries and quality validity</h1>
+<p>All hydraulic consumers share <span class="tt">HYDRAULICS.ISOLATED_COMPONENT</span>: when closed boundaries isolate nodes from head references, EPANET-style large resistance regularization permits a numerical result and reports the affected elements. <span class="tt">HYDRAULICS.REGULARIZED_CLOSED_FLOW</span> identifies artificial closed-boundary flow. Neither the isolated heads nor that flow establishes physical service. Actual nonconvergence and source-free disconnected components remain errors. Topology-only partitioning does not solve hydraulics and needs no such warning.</p>
+<p><span class="tt">HYDRAULICS.NEGATIVE_PRESSURE</span> may accompany a successful hydraulic calculation. Flushing adds its own feasibility checks: negative pressures or an isolated selected outlet invalidate the affected result. See <a class="el" href="md_doc_2flushing.html" title="STACI flushing reference">flushing</a>.</p>
+<p>Quality transport suppresses closed-link artificial flow (<span class="tt">QUALITY.CLOSED_FLOW</span>). Steady tracer may retain initial values in no-exchange regions (<span class="tt">QUALITY.STAGNANT</span>); steady age is unbounded there (<span class="tt">QUALITY.AGE_UNBOUNDED</span>, null/NaN). EPS follows stored water over time. <span class="tt">QUALITY.TANK_LIMIT_HOLD</span> stops quality EPS with exit 3 and partial output when held hydraulic flows would exceed tank limits. See <a class="el" href="md_doc_2quality__control.html" title="JSON quality control (schema 3)">quality controls</a> for chlorine and tank assumptions. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 <!-- start footer part -->

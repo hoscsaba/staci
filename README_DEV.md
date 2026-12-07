@@ -54,6 +54,7 @@ separate input/configuration copies.
 |---|---|---|
 | `staci` | `-s network.inp` | `network.inp.hydraulics.json`, legacy `.ros/.rps/.rrs` files |
 | `staci` EPS | `--epanet-eps network.inp -o result` | `result.meta.json`, `result-{nodes,links,tanks,summary}.csv`, optional `result.h5` |
+| `staci` JSON quality | `--quality control.json` (schema 3) | `output_folder/run.json`, `result-quality.jsonl`, CSV and optional EPS HDF5 |
 | `staci` steady quality | `--steady-quality network.inp -o result` | `result-steady-{nodes,links,summary}.csv` |
 | `staci_split` | `--settings FILE.xml` or `FILE.json`; default `staci_split_settings.xml` then `.json`; optional `--seed N` | `membership.txt` and configured logs |
 | `staci_calibrate` | `--settings FILE.xml` or `FILE.json`; default `staci_calibrate_settings.xml` then `.json`; optional `--seed N` | Configured logs, fitted diameter table and history files |
@@ -101,6 +102,47 @@ JSON config (`MODE` is an alias). Multi opens all configured nodes in one solve;
 the aggregate report has one scenario row, while `scenario_hydrants.csv` holds
 individual outlet values. See the [flushing output contract](doc/flushing.md)
 for aggregate pressure/flow semantics and route diagnostics.
+
+## Schema-3 quality integration
+
+Use `staci --quality control.json` for tracer, water age and first-order chlorine.
+The [control reference](doc/quality_control.md) defines required fields, source
+semantics and units; [runnable examples](examples/quality/README.md) cover six modes.
+Use a separate output directory per job. Quality paths are relative to the control
+file; optimizer settings remain relative to the process working directory.
+
+```python
+import json
+import subprocess
+from pathlib import Path
+
+job = Path("/absolute/path/job")  # contains network.inp
+control = {"schema_version": 3, "inp_name": "network.inp",
+           "case_type": "tracer", "mode": "eps", "source_node": "J1",
+           "tmax_s": 7200, "dt_s": 60, "output_folder": "results"}
+(job / "quality.json").write_text(json.dumps(control), encoding="utf-8")
+completed = subprocess.run(
+    ["/absolute/path/staci", "--quality", str(job / "quality.json"),
+     "--diagnostics-file", str(job / "diagnostics.jsonl")],
+    cwd=job, capture_output=True, text=True, timeout=300)
+# Check returncode and matching diagnostics run_end before accepting results.
+# Exit 3 means partial; preserve output and expose the reason to the caller.
+```
+
+The existing Python/MATLAB hydraulic CLI adapters do not automatically expose
+this new control interface; invoke it explicitly as above. Parse the quality
+JSONL metadata instead of inferring units from a filename: schema-3 tracer is
+percent, legacy INP TRACE is a fraction, age is seconds, chlorine is kg/m3.
+Keep node/link statuses alongside values. `initial_value_retained` is not a unique
+steady solution; `unbounded_age` is JSON null/CSV NaN, not zero. Do not treat
+regularized closed-link hydraulic flow as real transport flow.
+
+`include/staci/quality_model.h` contains the shared definition and steady/EPS
+adapters; `quality_reactions.h` contains the signed first-order reaction law.
+The current backend supports one bulk scalar. Multiple interacting species,
+wall states and nonlinear biofilm models need a suitable backend; the descriptor
+alone does not implement them. Schema 1/2 advanced controls remain on
+PSToolboxReactRunner. Legacy SPR and StaciSession age paths remain separate.
 
 ## Completion and errors
 
@@ -304,8 +346,8 @@ periods without changing inputs or loosening tolerances. It covers bulk/wall
 reaction with mass transfer, complete-mix tank storage, an external concentration
 source and segment transport. The chemical EPS implementation supports MIXED
 tanks and first-order reactions. Other tank mixing laws and reaction orders are
-explicit compatibility errors. The separate water-age implementation still has
-limited tank-mixing support. Residual circulation in stagnant branches can still
+explicit compatibility errors. The shared JSON/CLI age path supports MIXED tank storage; legacy
+StaciSession age entry points retain their separate limitations. Residual circulation in stagnant branches can still
 affect reported chemical node concentrations; see the reference status for the
 known PRV example and the unavailable stagnant Batch reference. Full-corpus EPS hydraulic/chemical equivalence is
 not established; see [current reference status](doc/epanet_reference.md).
@@ -315,3 +357,28 @@ Jacobian, status transitions, export and diagnostics together. Add independent
 EPANET comparisons for applicable regimes and malformed-input tests. Keep public
 INP hashes intact; record intentional model adaptations in the manifest. Never
 turn an unavailable/unbalanced reference or a missing comparison into a pass.
+
+## Documentation and release maintenance
+
+The developer guide is named `README_DEV.md`. User entry points are
+[README.md](README.md) and [doc/index.md](doc/index.md). Update examples together
+with parser/units/output changes. Regenerate the HTML/API pages from the root:
+
+```sh
+doxygen doxygen.config
+```
+
+Before release, enable optimizers, provision the independent EPANET reference,
+and run the full suite and the mandatory coverage gate:
+
+```sh
+ctest --test-dir build -C Release --output-on-failure --output-junit release-tests.xml
+python3 tests/check_ci_test_results.py build/release-tests.xml
+```
+
+See [testing](doc/testing.md) for reference setup. A focused quality or S24 run
+is useful during development but cannot replace the complete release gate.
+
+For the Tracer, Residence time and Chlorine GUI menus, see the
+[field-by-field integration specification](doc/quality_gui_integration.md)
+and [six runnable JSON templates](examples/gui-quality/README.md).
