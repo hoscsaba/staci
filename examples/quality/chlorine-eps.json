@@ -1,0 +1,19 @@
+{
+  "schema_version": 3,
+  "inp_name": "network.inp",
+  "case_type": "chlorine",
+  "mode": "eps",
+  "tmax_s": 7200,
+  "dt_s": 60,
+  "bulk_decay_per_day": -0.5,
+  "wall_decay_m_per_day": -0.001,
+  "initial_concentration_mg_l": 0,
+  "sources": [
+    {
+      "node_id": "R1",
+      "type": "CONCEN",
+      "strength": 1
+    }
+  ],
+  "output_folder": "results/chlorine-eps"
+}

@@ -93,7 +93,7 @@ EpanetReader::EpanetReader(const std::string &filename, bool extended_period)
     configure_settings();
 }
 
-void EpanetReader::validate_hydraulic_compatibility() const {
+void EpanetReader::validate_hydraulic_compatibility(bool require_supply) const {
     std::vector<std::string> problems;
     auto problem = [&](const std::string &section, const Record &record,
                        const std::string &message) {
@@ -188,13 +188,7 @@ void EpanetReader::validate_hydraulic_compatibility() const {
             if (!links.insert(r.fields[0]).second) problem(section, r, "Duplicate link ID.");
             for (std::size_t i = 1; i <= 2; ++i)
                 if (!nodes.count(r.fields[i])) problem(section, r, "Unknown endpoint node '" + r.fields[i] + "'.");
-            bool closed = std::string(section) == "PIPES" && r.fields.size() > 7 && upper(r.fields[7]) == "CLOSED";
-            for (const Record &status : records("STATUS"))
-                if (status.fields.size() > 1 && status.fields[0] == r.fields[0]) {
-                    if (upper(status.fields[1]) == "CLOSED") closed = true;
-                    if (upper(status.fields[1]) == "OPEN") closed = false;
-                }
-            if (!closed && nodes.count(r.fields[1]) && nodes.count(r.fields[2])) {
+            if (nodes.count(r.fields[1]) && nodes.count(r.fields[2])) {
                 adjacent[r.fields[1]].push_back(r.fields[2]);
                 adjacent[r.fields[2]].push_back(r.fields[1]);
             }
@@ -251,8 +245,12 @@ void EpanetReader::validate_hydraulic_compatibility() const {
     }
     for (const Record &r : records("LEAKS"))
         problem("LEAKS", r, "Leak-discharge equations are not implemented by STACI.");
-    // Report source-free components before sparse factorization fails without context.
-    if (problems.empty()) {
+    // Topology-only consumers still validate all imported elements, but do not
+    // need a pressure reference or an initially open route to a water supply.
+    if (nodes.empty()) problems.push_back("[TOPOLOGY] No hydraulic nodes were found.");
+    // Reject physically source-free components. Closed-link isolation is handled
+    // by the hydraulic solver with a warning and EPANET-style regularization.
+    if (require_supply && problems.empty()) {
         std::set<std::string> visited;
         for (const auto &node : adjacent) {
             if (!visited.insert(node.first).second) continue;
@@ -264,9 +262,8 @@ void EpanetReader::validate_hydraulic_compatibility() const {
                     if (visited.insert(next).second) component.push_back(next);
             }
             if (!supplied) problems.push_back("[TOPOLOGY] Component containing node '" + node.first + "' (" +
-                    std::to_string(component.size()) + " nodes) has no reservoir or tank connected through initially open links. No reference head/water supply is available.");
+                    std::to_string(component.size()) + " nodes) has no reservoir or tank connected even when closed links are included. No reference head/water supply is available.");
         }
-        if (nodes.empty()) problems.push_back("[TOPOLOGY] No hydraulic nodes were found.");
     }
     if (!problems.empty()) {
         std::ostringstream message;

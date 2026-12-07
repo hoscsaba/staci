@@ -7,6 +7,7 @@ fixed-head source.  This test catches accidental exchange of water or age.
 """
 
 import argparse
+import math
 import csv
 import json
 from pathlib import Path
@@ -90,7 +91,7 @@ QUALITY TIMESTEP 0:05
             for field in ("water_age_s", "chemical_concentration_kgm3"):
                 assert abs(float(anchor_nodes[node][field]) -
                            float(base_nodes[node][field])) < 1e-8
-        assert float(anchor_nodes["ANCHOR"]["water_age_s"]) == 0
+        assert math.isnan(float(anchor_nodes["ANCHOR"]["water_age_s"]))
         assert abs(float(anchor_nodes["ANCHOR"]["chemical_concentration_kgm3"])
                    - 0.00025) < 1e-12
 

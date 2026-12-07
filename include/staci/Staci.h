@@ -36,7 +36,9 @@ public:
     vector<Agelem *> agelemek;
     void export_connected_nodes();
     Staci(int argc, char *argv[]);
-    explicit Staci(string spr_filename, bool quiet = false);
+    enum class LoadPurpose { Hydraulics, Topology };
+    explicit Staci(string spr_filename, bool quiet = false,
+                   LoadPurpose purpose = LoadPurpose::Hydraulics);
     ~Staci();
     Staci(const Staci &) = delete;
     Staci &operator=(const Staci &) = delete;
@@ -201,6 +203,7 @@ public:
 private:
     bool van_ini;
     bool quiet_mode = false;
+    LoadPurpose load_purpose_ = LoadPurpose::Hydraulics;
     int debug_level, iter_max, mode;
     double p_init, mp_init;
     double e_mp_max, e_p_max, relax, relax_mul;

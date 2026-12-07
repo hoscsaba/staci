@@ -15,6 +15,12 @@ using namespace std;
 bool solve_hydraulics(Staci&  feladat, double& time2, double& time3);
 
 int run_staci(int argc, char* argv[]) {
+    for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--quality") {
+        if (argc != 3 || i != 1)
+            throw diagnostics::Error("QUALITY.CONTROL_ARGUMENTS", "Usage: staci --quality control.json");
+        return run_quality_control(argv[2]);
+    }
+
 
 	// cout << endl << " STACI v2.0";
 	// cout << endl << " (c) BME Dept. of Hydrodynamic Systems";
@@ -178,7 +184,7 @@ int run_staci(int argc, char* argv[]) {
 	//----------------------------------------
 	if (feladat.get_mode() == 9) {
 		try {
-			EpanetExtendedSimulation simulation(feladat.get_def_file(), feladat.new_def_file);
+			EpanetExtendedSimulation simulation(feladat.get_def_file(), feladat.new_def_file, feladat.steady_quality_mode);
 			simulation.run(feladat);
 		} catch (const diagnostics::Error &) { throw; }
         catch (const exception &error) {
@@ -196,7 +202,8 @@ int run_staci(int argc, char* argv[]) {
 				feladat.steady_quality_mode,
 				feladat.perform_steady_quality_sensitivity_analysis);
 			simulation.run(feladat);
-		} catch (const exception &error) {
+		} catch (const diagnostics::Error &) { throw; }
+        catch (const exception &error) {
 			cerr << "ERROR [EPANET][STEADY_QUALITY]: " << error.what() << endl;
 			return 1;
 		}

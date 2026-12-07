@@ -71,10 +71,10 @@ data_io::data_io(const char *a_xml_fnev, bool epanet_extended) {
 
 data_io::~data_io() = default;
 
-void data_io::validate_hydraulic_compatibility() const {
+void data_io::validate_hydraulic_compatibility(bool require_supply) const {
     if (input_config::extension(xml_fnev) == ".json")
         input_config::fail(xml_fnev, "JSON is supported for auxiliary inputs, not network definitions; use SPR/XML or INP.");
-    if (epanet_reader) epanet_reader->validate_hydraulic_compatibility();
+    if (epanet_reader) epanet_reader->validate_hydraulic_compatibility(require_supply);
 }
 
 const EpanetDocument *data_io::get_epanet_document() const {

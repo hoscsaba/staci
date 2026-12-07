@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail hosted CI when an EPANET comparison is missing/skipped or a test fails."""
+"""Require EPANET comparisons and model regressions before release packaging."""
 import argparse
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -16,17 +16,19 @@ REQUIRED_REFERENCE_TESTS = {
 }
 
 
+REQUIRED_RELEASE_TESTS = {'quality_control', 's24_v3_quality_control', 'age_transport', 'age_modes', 's24_v3_age', 'tracer_transport', 'tracer_modes', 's24_v3_tracer', 'suite_isolation', 's24_v3_calibration', 's24_v3_hydraulics', 'isolated_hydraulics', 's24_v3_flushing', 's24_v3_partition', 'split_cut_modes', 'split_demand_balance'}
+
 def check_report(path):
     cases = ET.parse(path).getroot().findall('.//testcase')
-    missing = REQUIRED_REFERENCE_TESTS - {case.get('name') for case in cases}
+    missing = (REQUIRED_REFERENCE_TESTS | REQUIRED_RELEASE_TESTS) - {case.get('name') for case in cases}
     unsuccessful = [case.get('name', '<unnamed>') for case in cases
                     if any(case.find(tag) is not None for tag in ('skipped', 'failure', 'error'))
                     or case.get('status', 'run') not in ('run', 'passed')]
     if missing or unsuccessful:
-        raise ValueError(f"Incomplete CI test coverage: missing reference tests={sorted(missing)}; "
+        raise ValueError(f"Incomplete CI test coverage: missing required tests={sorted(missing)}; "
                          f"skipped/failed tests={unsuccessful}")
     print(f"PASS: {len(cases)} tests, no skips/failures; all {len(REQUIRED_REFERENCE_TESTS)} "
-          "required EPANET reference comparisons executed")
+          "required EPANET reference comparisons and all required partition/model regressions executed")
 
 
 if __name__ == '__main__':

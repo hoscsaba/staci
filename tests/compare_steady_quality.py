@@ -123,8 +123,8 @@ def main():
             checks.append((f"zero-flow anchor leaves {identifier} {column} unchanged",
                            actual, expected, relative_error(actual, expected, floor),
                            1.0e-6))
-    for column, expected, floor in (("water_age_s", 0.0, 1.0),
-                                    ("chemical_concentration_kgm3", 2.5e-4, 1.0e-8)):
+    assert math.isnan(float(anchor_nodes["ANCHOR"]["water_age_s"]))
+    for column, expected, floor in (("chemical_concentration_kgm3", 2.5e-4, 1.0e-8),):
         actual = float(anchor_nodes["ANCHOR"][column])
         checks.append((f"zero-flow anchor {column}", actual, expected,
                        relative_error(actual, expected, floor), 1.0e-6))
@@ -139,6 +139,9 @@ def main():
                      for row in anchor_sensitivity
                      if row["result_quantity"] == quantity and
                      row["result_id"] == "ANCHOR")
+        if quantity == "node_water_age_s":
+            assert math.isnan(value)
+            continue
         checks.append((f"zero-flow anchor {quantity} sensitivity", value, 0.0,
                        relative_error(value, 0.0, 1.0e-8), 1.0e-4))
     for identifier in ("J1", "J2"):

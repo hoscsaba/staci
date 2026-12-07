@@ -1,0 +1,7 @@
+{
+  "schema_version": 3,
+  "inp_name": "network.inp",
+  "case_type": "water_age",
+  "mode": "steady",
+  "output_folder": "results/residence-steady"
+}

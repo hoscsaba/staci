@@ -1,6 +1,7 @@
 #include "diagnostics.h"
 #include "flushing.h"
 #include "HydrantOutlet.h"
+#include "EpanetValve.h"
 #include "Staci.h"
 #include "StaciException.h"
 #include "epanet_document.h"
@@ -39,7 +40,7 @@ struct Hydrant {
 using Records = std::map<std::string, std::vector<std::vector<std::string>>>;
 struct Input {
   Records records;
-  std::set<std::string> junctions, nodes, pipes, pumps, links;
+  std::set<std::string> junctions, nodes, pipes, pumps, valves, links;
   std::map<std::string, bool> pump_status;
   std::vector<std::string> warnings;
   double density = 1000;
@@ -227,20 +228,22 @@ Input inspect(const fs::path &path) {
       in.records[upper(line.section)].push_back(row);
   }
   auto &r = in.records;
-  for (auto section : {"VALVES", "EMITTERS"})
+  for (auto section : {"EMITTERS"})
     require(r[section].empty(),
             std::string("Unsupported hydraulic section [") + section + "]");
   std::set<std::string> ids;
-  for (auto section : {"JUNCTIONS", "RESERVOIRS", "TANKS", "PIPES", "PUMPS"}) {
+  for (auto section : {"JUNCTIONS", "RESERVOIRS", "TANKS", "PIPES", "PUMPS", "VALVES"}) {
     size_t minimum = std::string(section) == "TANKS"   ? 6
                      : std::string(section) == "PIPES" ? 6
+                     : std::string(section) == "VALVES" ? 6
                      : std::string(section) == "PUMPS" ? 5
                                                        : 2;
     for (const auto &row : r[section]) {
       require(row.size() >= minimum,
               std::string("Incomplete [") + section + "] row: " + row[0]);
       require(ids.insert(row[0]).second, "Duplicate node/link ID: " + row[0]);
-      if (std::string(section) == "PIPES" || std::string(section) == "PUMPS")
+      if (std::string(section) == "PIPES" || std::string(section) == "PUMPS" ||
+          std::string(section) == "VALVES")
         in.links.insert(row[0]);
       else
         in.nodes.insert(row[0]);
@@ -259,8 +262,8 @@ Input inspect(const fs::path &path) {
     require(number(row[3]) > 0 && number(row[4]) > 0 && number(row[5]) > 0,
             "Invalid pipe geometry/roughness: " + row[0]);
     require(row.size() <= 8 && (row.size() < 7 || number(row[6]) == 0) &&
-                (row.size() < 8 || upper(row[7]) == "OPEN"),
-            "Nonzero minor loss or non-open pipe is unsupported: " + row[0]);
+                (row.size() < 8 || upper(row[7]) == "OPEN" || upper(row[7]) == "CLOSED"),
+            "Nonzero minor loss or unsupported pipe status: " + row[0]);
   }
   for (const auto &row : r["PUMPS"]) {
     in.pumps.insert(row[0]);
@@ -281,11 +284,35 @@ Input inspect(const fs::path &path) {
               "Pump head curve needs at least three points: " + row[0]);
     }
   }
+  for (const auto &row : r["VALVES"]) {
+    in.valves.insert(row[0]);
+    require(in.nodes.count(row[1]) && in.nodes.count(row[2]),
+            "Unknown valve endpoint: " + row[0]);
+    require(upper(row[4]) == "TCV" || upper(row[4]) == "PRV",
+            "Flushing currently supports TCV and PRV valves only: " + row[0]);
+    require(number(row[3]) > 0 && (row.size() < 7 || number(row[6]) >= 0),
+            "Invalid valve diameter/minor loss: " + row[0]);
+    const double setting = number(row[5]);
+    require(upper(row[4]) == "PRV" || setting >= 0,
+            "Negative TCV setting: " + row[0]);
+  }
   for (const auto &row : r["STATUS"]) {
-    require(row.size() == 2 && in.pumps.count(row[0]) &&
-                (upper(row[1]) == "OPEN" || upper(row[1]) == "CLOSED"),
-            "Only OPEN/CLOSED pump [STATUS] records supported");
-    in.pump_status[row[0]] = upper(row[1]) == "OPEN";
+    require(row.size() == 2, "Incomplete [STATUS] record");
+    const auto state = upper(row[1]);
+    if (in.pumps.count(row[0])) {
+      require(state == "OPEN" || state == "CLOSED",
+              "Only OPEN/CLOSED pump [STATUS] records supported");
+      in.pump_status[row[0]] = state == "OPEN";
+    } else {
+      require(in.valves.count(row[0]), "Unsupported [STATUS] link: " + row[0]);
+      if (state != "OPEN" && state != "CLOSED") {
+        const double setting = number(row[1]);
+        for (const auto &valve : r["VALVES"])
+          if (valve[0] == row[0])
+            require(upper(valve[4]) == "PRV" || setting >= 0,
+                    "Negative TCV [STATUS] setting: " + row[0]);
+      }
+    }
   }
   for (const auto &row : r["OPTIONS"]) {
     const auto key = upper(row[0]);
@@ -411,13 +438,18 @@ struct Network {
 };
 struct State {
   std::vector<double> heads, flows;
+  std::vector<std::pair<EpanetValve *, EpanetValve::OperatingState>> valves;
   explicit State(Staci &s) {
     for (auto *n : s.cspok)
       heads.push_back(n->Get_p());
-    for (auto *e : s.agelemek)
+    for (auto *e : s.agelemek) {
       flows.push_back(e->Get_mp());
+      if (auto *valve = dynamic_cast<EpanetValve *>(e))
+        valves.emplace_back(valve, valve->operating_state());
+    }
   }
   void restore(Staci &s) const {
+    for (const auto &valve : valves) valve.first->restore_operating_state(valve.second);
     for (size_t i = 0; i < heads.size(); ++i)
       s.cspok[i]->Set_p(heads[i]);
     for (size_t i = 0; i < flows.size(); ++i)
@@ -474,7 +506,7 @@ std::string status(bool converged, const Check &c, double minimum) {
     return "below_min_pressure";
   return "ok";
 }
-void verify_supply(Staci &s, const Input &in) {
+void verify_supply(Staci &s, const std::vector<Hydrant> &hydrants) {
   std::map<std::string, size_t> index;
   for (size_t i = 0; i < s.cspok.size(); ++i)
     index[s.cspok[i]->Get_nev()] = i;
@@ -502,9 +534,10 @@ void verify_supply(Staci &s, const Input &in) {
         visited[i] = true;
         queue.push_back(i);
       }
-  for (size_t i = 0; i < visited.size(); ++i)
-    require(visited[i],
-            "Node has no enabled supply path: " + s.cspok[i]->Get_nev());
+  // Supply is an operational requirement for the selected flushing outlet.
+  // Other isolated components are handled by the shared hydraulic solver.
+  for (const auto &h : hydrants)
+    require(visited[index.at(h.node)], "Hydrant has no supply: " + h.node);
 }
 // EPANET emitter coefficient uses flow units per sqrt(metre or psi).
 void export_network(const fs::path &path, const Options &o, const Input &in,
@@ -654,6 +687,10 @@ int execute(const Options &o) {
       {"pressure_head_tolerance_m", head_tolerance},
       {"mass_tolerance_kgs", mass_tolerance},
       {"initial_pump_states", in.pump_status},
+      {"inactive_zero_demand_terminals", json::array()},
+      {"excluded_closed_valves", json::array()},
+      {"hydraulic_isolation_handling", "epanet_closed_link_regularization"},
+      {"computational_input_path", work_input.string()},
       {"warnings", in.warnings}};
   write_json(o.output / "run.json", manifest);
   for (const auto &w : in.warnings)
@@ -692,7 +729,7 @@ int execute(const Options &o) {
           "Unexpected imported link count");
   for (const auto &p : in.pump_status)
     edges.at(p.first)->Set_enabled(p.second);
-  verify_supply(s, in);
+  verify_supply(s, hydrants);
   std::map<std::string, HydrantOutlet *> outlets;
   std::set<std::string> outlet_nodes;
   for (const auto &h : hydrants)
@@ -753,6 +790,8 @@ int execute(const Options &o) {
              "pressure_head_m,min_pressure_head_m,min_pressure_node,max_mass_"
              "residual_kgs,max_edge_residual,qualifying_pipe_count,qualifying_"
              "length_m,qualifying_volume_m3\n";
+  auto valve_report = output(o.output / "scenario_valves.csv");
+  valve_report << "hydrant_id,valve_id,type,flow_m3s,setting,status,scenario_status\n";
   auto details = output(o.output / "scenario_pipes.csv");
   auto above = output(o.output / "pipes_above_threshold.csv");
   const std::string header =
@@ -805,6 +844,16 @@ int execute(const Options &o) {
     solved = s.solve_system();
     auto c = check(s, in);
     std::string state = status(solved, c, o.min_pressure);
+    for (const auto &id : in.valves) {
+      auto *valve = dynamic_cast<JelleggorbesFojtas *>(edges.at(id));
+      auto *control = dynamic_cast<EpanetValve *>(valve);
+      auto operating = valve->GetEpanetTcvStatus();
+      valve_report << csv(h.asset) << ',' << csv(id) << ','
+                   << (control ? control->valve_type() : "TCV") << ','
+                   << valve->Get_Q() << ',' << valve->GetEpanetTcvSetting() << ','
+                   << (operating == EpanetTcvStatus::Closed ? "CLOSED" :
+                       operating == EpanetTcvStatus::Open ? "OPEN" : "ACTIVE") << ',' << state << '\n';
+    }
     double total_flow = 0, outlet_head = std::numeric_limits<double>::infinity();
     for (const auto &node : active_nodes) {
       const double flow = outlets.at(node)->Get_Q();

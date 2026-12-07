@@ -303,12 +303,12 @@ public:
             ranges_["pressure_head"].include(frame.node_pressure_head_m);
             ranges_["demand"].include(frame.node_demand_m3s);
             ranges_["node_water_age"].include(frame.node_water_age_s);
-            ranges_["node_chlorine"].include(frame.node_chlorine_kgm3);
+            ranges_["node_chlorine"].include(metadata_.quality_model == "age" ? frame.node_water_age_s : frame.node_chlorine_kgm3);
             ranges_["flow_rate"].include(frame.link_flow_rate_m3s);
             ranges_["velocity"].include(frame.link_velocity_ms);
             ranges_["headloss"].include(frame.link_headloss_m);
             ranges_["link_water_age"].include(frame.link_water_age_s);
-            ranges_["link_chlorine"].include(frame.link_chlorine_kgm3);
+            ranges_["link_chlorine"].include(metadata_.quality_model == "age" ? frame.link_water_age_s : frame.link_chlorine_kgm3);
             ranges_["tank_level"].include(frame.tank_level_m);
             ranges_["tank_volume"].include(frame.tank_volume_m3);
             ranges_["tank_inflow"].include(frame.tank_inflow_m3s);
@@ -425,8 +425,8 @@ private:
             nodes_group_, "water_age", H5T_IEEE_F64LE, nodes_.size(), chunk,
             "s", "Water residence time; NaN unless EPANET QUALITY AGE is enabled");
         node_chlorine_dataset_ = create_dynamic_2d(
-            nodes_group_, "chlorine", H5T_IEEE_F64LE, nodes_.size(), chunk,
-            "kg/m3", "Chemical concentration in SI; NaN unless EPANET QUALITY CHEMICAL is enabled");
+            nodes_group_, metadata_.quality_model == "chemical" ? "chlorine" : "quality_value", H5T_IEEE_F64LE, nodes_.size(), chunk,
+            metadata_.quality_unit.c_str(), "Scalar quality value; see quality model and quantity metadata");
         link_flow_dataset_ = create_dynamic_2d(links_group_, "flow_rate", H5T_IEEE_F64LE,
                                                links_.size(), chunk, "m3/s",
                                                "Signed flow from from_node to to_node");
@@ -443,8 +443,8 @@ private:
             links_group_, "water_age", H5T_IEEE_F64LE, links_.size(), chunk,
             "s", "Volume-averaged link water residence time");
         link_chlorine_dataset_ = create_dynamic_2d(
-            links_group_, "chlorine", H5T_IEEE_F64LE, links_.size(), chunk,
-            "kg/m3", "Volume-averaged chemical concentration in SI");
+            links_group_, metadata_.quality_model == "chemical" ? "chlorine" : "quality_value", H5T_IEEE_F64LE, links_.size(), chunk,
+            metadata_.quality_unit.c_str(), "Volume-averaged scalar quality value");
         tank_level_dataset_ = create_dynamic_2d(tanks_group_, "level", H5T_IEEE_F64LE,
                                                 tanks_.size(), chunk, "m",
                                                 "Water level above tank bottom");
@@ -540,6 +540,9 @@ private:
         write_scalar_attribute(simulation_group_, "chemical_enabled", H5T_NATIVE_UCHAR,
                                static_cast<unsigned char>(metadata_.chemical_enabled ? 1 : 0));
         write_string_attribute(simulation_group_, "chemical_name", metadata_.chemical_name);
+        write_string_attribute(simulation_group_, "quality_model", metadata_.quality_model);
+        write_string_attribute(simulation_group_, "quality_quantity", metadata_.quality_quantity);
+        write_string_attribute(simulation_group_, "quality_unit", metadata_.quality_unit);
     }
 
     void flush() {
@@ -560,8 +563,8 @@ private:
                                frame.node_demand_m3s.end());
             node_water_age.insert(node_water_age.end(), frame.node_water_age_s.begin(),
                                   frame.node_water_age_s.end());
-            node_chlorine.insert(node_chlorine.end(), frame.node_chlorine_kgm3.begin(),
-                                 frame.node_chlorine_kgm3.end());
+            const auto &node_scalar = metadata_.quality_model == "age" ? frame.node_water_age_s : frame.node_chlorine_kgm3;
+            node_chlorine.insert(node_chlorine.end(), node_scalar.begin(), node_scalar.end());
             link_flow.insert(link_flow.end(), frame.link_flow_rate_m3s.begin(),
                              frame.link_flow_rate_m3s.end());
             link_velocity.insert(link_velocity.end(), frame.link_velocity_ms.begin(),
@@ -571,8 +574,8 @@ private:
             link_status.insert(link_status.end(), frame.link_status.begin(), frame.link_status.end());
             link_water_age.insert(link_water_age.end(), frame.link_water_age_s.begin(),
                                   frame.link_water_age_s.end());
-            link_chlorine.insert(link_chlorine.end(), frame.link_chlorine_kgm3.begin(),
-                                 frame.link_chlorine_kgm3.end());
+            const auto &link_scalar = metadata_.quality_model == "age" ? frame.link_water_age_s : frame.link_chlorine_kgm3;
+            link_chlorine.insert(link_chlorine.end(), link_scalar.begin(), link_scalar.end());
             tank_level.insert(tank_level.end(), frame.tank_level_m.begin(), frame.tank_level_m.end());
             tank_volume.insert(tank_volume.end(), frame.tank_volume_m3.begin(), frame.tank_volume_m3.end());
             tank_inflow.insert(tank_inflow.end(), frame.tank_inflow_m3s.begin(), frame.tank_inflow_m3s.end());
@@ -671,6 +674,9 @@ private:
                << "    \"water_age_enabled\": " << (metadata_.water_age_enabled ? "true" : "false") << ",\n"
                << "    \"chemical_enabled\": " << (metadata_.chemical_enabled ? "true" : "false") << ",\n"
                << "    \"chemical_name\": \"" << json_escape(metadata_.chemical_name) << "\",\n"
+               << "    \"quality_model\": \"" << json_escape(metadata_.quality_model) << "\",\n"
+               << "    \"quality_quantity\": \"" << json_escape(metadata_.quality_quantity) << "\",\n"
+               << "    \"quality_unit\": \"" << json_escape(metadata_.quality_unit) << "\",\n"
                << "    \"frames\": " << frame_count_ << ",\n"
                << "    \"hydraulic_states\": " << hydraulic_states << ",\n"
                << "    \"failed_frames\": " << failed_frame_count_ << ",\n"
@@ -681,9 +687,9 @@ private:
                << "  \"ranges\": {\n";
         const std::vector<std::pair<std::string, std::string> > range_order = {
             {"head", "m"}, {"pressure_head", "m"}, {"demand", "m3/s"},
-            {"node_water_age", "s"}, {"node_chlorine", "kg/m3"}, {"flow_rate", "m3/s"},
+            {"node_water_age", "s"}, {"node_chlorine", metadata_.quality_unit}, {"flow_rate", "m3/s"},
             {"velocity", "m/s"}, {"headloss", "m"}, {"link_water_age", "s"},
-            {"link_chlorine", "kg/m3"},
+            {"link_chlorine", metadata_.quality_unit},
             {"tank_level", "m"}, {"tank_volume", "m3"}, {"tank_inflow", "m3/s"}};
         for (std::size_t index = 0; index < range_order.size(); ++index) {
             const auto found = ranges_.find(range_order[index].first);

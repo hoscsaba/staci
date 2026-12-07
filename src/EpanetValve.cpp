@@ -37,6 +37,7 @@ pair<double,double> EpanetValve::loss() const {
  return {(mp<0?-1:1)*h,std::max(slope/ro,1e-12)};
 }
 double EpanetValve::f(const vector<double>& x) {
+ if(closed_link_regularization && (!enabled || state_==EpanetTcvStatus::Closed)) return ClosedLinkResidual(x);
  if(!enabled || state_==EpanetTcvStatus::Closed) return x[1]+x[3]-x[0]-x[2]+1.07639104167e6*mp;
  if(state_==EpanetTcvStatus::Active && kind_==Kind::PSV) return x[0]-setting_-1e-9*mp;
  if(!fixed_ && kind_==Kind::PBV && setting_>0 && resistance_*mp*mp<=setting_) return x[1]+x[3]-x[0]-x[2]+setting_+1e-9*mp;
@@ -45,6 +46,7 @@ double EpanetValve::f(const vector<double>& x) {
  return x[1]+x[3]-x[0]-x[2]+loss().first;
 }
 vector<double> EpanetValve::df(const vector<double>&) {
+ if(closed_link_regularization && (!enabled || state_==EpanetTcvStatus::Closed)) return ClosedLinkDerivative();
  if(!enabled || state_==EpanetTcvStatus::Closed) return {-1,1,1.07639104167e6,0};
  if(state_==EpanetTcvStatus::Active && kind_==Kind::PSV) return {1,0,-1e-9,0};
  if(!fixed_ && kind_==Kind::PBV && setting_>0 && resistance_*mp*mp<=setting_) return {-1,1,1e-9,0};

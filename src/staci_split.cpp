@@ -1,5 +1,9 @@
 #include "diagnostics.h"
 #include "input_config.h"
+#include "JelleggorbesFojtas.h"
+#include "EpanetValve.h"
+#include "Cso.h"
+#include <iomanip>
 // #include <stdio.h>
 #include <vector>
 #include <sstream>
@@ -31,6 +35,22 @@ int popsize, ngen;
 double pcross, pmut;
 string weight_type;
 string weight_type_mod;
+string cut_mode = "any_link";
+string balance_type = "degree";
+vector<double> balance_demands;
+double total_balance_demand = 0;
+void CaptureBalanceDemands();
+vector<int> cut_component;
+vector<vector<int>> cut_adjacency;
+struct BoundaryMetadata {
+    string type, status;
+    string diameter;
+};
+vector<BoundaryMetadata> model_link_metadata;
+void CaptureModelLinkMetadata();
+void SaveBoundaryLinks();
+void BuildCutComponents();
+Genome BuildValveMembership(const Genome &seeds);
 
 unique_ptr<Staci> wds;
 int n_n, n_p, n_comm;
@@ -261,6 +281,7 @@ int run_application(int argc, char **argv) {
 
     // Load system
     LoadSystem(fname);
+    if (cut_mode == "valves_only") BuildCutComponents();
 
     // Sensitivity matrix
     if ((obj_type == "A-optimality") || (obj_type == "D-optimality"))
@@ -339,7 +360,7 @@ void Save_Membership(const Genome &genome) {
         sum_nonempty += n_nonempty.at(i);
 
     fprintf(pFile, "non empty comm: %d\n", sum_nonempty);
-    fprintf(pFile, "    empty comm: %d\n", n_c - sum_nonempty);
+    fprintf(pFile, "    empty comm: %d\n", n_comm - sum_nonempty);
 
     fclose (pFile);
 
@@ -383,7 +404,7 @@ void Save_Membership2() {
         sum_nonempty += n_nonempty.at(i);
 
     fprintf(pFile, "non empty comm: %d\n", sum_nonempty);
-    fprintf(pFile, "    empty comm: %d\n", n_c - sum_nonempty);
+    fprintf(pFile, "    empty comm: %d\n", n_comm - sum_nonempty);
 
     fclose (pFile);
 
@@ -675,6 +696,7 @@ void Q_Optimize() {
 
     // Save_Membership(genome);
     Save_Membership2();
+    SaveBoundaryLinks();
 
     // Sensitivity-based node ranking is an optional post-processing step. It
     // is not meaningful for topology- or pressure-drop-weighted modularity and
@@ -1176,10 +1198,167 @@ int Q_Mutator(Genome &child, double prob_mut, std::mt19937 &rng) {
     return mutations;
 }
 
+// Contract every non-valve link. A component is indivisible, even when a
+// closed pipe, pump or a parallel pipe bypasses a valve. Valve status does not
+// change the physical graph: this chooses closure boundaries, not supply zones.
+// Snapshot input states before initialization/solving can change valve states.
+void CaptureBalanceDemands() {
+    balance_demands.clear();
+    total_balance_demand = 0;
+    for (auto *node : wds->cspok) {
+        double demand = 0;
+        const auto &components = node->GetEpanetDemandComponents();
+        if (components.empty()) {
+            demand = max(0.0, node->Get_dprop("demand") / 3600.0);
+        } else {
+            const bool override_primary = any_of(components.begin(), components.end(),
+                [](const EpanetDemandComponent &c) { return !c.primary; });
+            for (const auto &component : components) {
+                if (override_primary && component.primary) continue;
+                // Injection is not consumption. Patterns are deliberately excluded.
+                demand += max(0.0, component.base_demand_m3s * node->GetEpanetDemandMultiplier());
+            }
+        }
+        if (!isfinite(demand))
+            throw diagnostics::Error("SPLIT.DEMAND_BALANCE", "Non-finite base consumption: " + node->Get_nev());
+        balance_demands.push_back(demand);
+        total_balance_demand += demand;
+    }
+    if (!isfinite(total_balance_demand) || total_balance_demand <= 0)
+        throw diagnostics::Error("SPLIT.DEMAND_BALANCE",
+            "Demand balancing requires a positive total base consumption.");
+}
+
+void CaptureModelLinkMetadata() {
+    model_link_metadata.clear();
+    for (auto *edge : wds->agelemek) {
+        BoundaryMetadata data;
+        data.type = string(edge->GetType());
+        data.status = edge->Is_enabled() ? "OPEN" : "CLOSED";
+        double diameter = 0;
+        if (auto *pipe = dynamic_cast<Cso *>(edge)) {
+            data.type = "PIPE";
+            diameter = pipe->Get_dprop("diameter");
+            if (pipe->IsCheckValve() && pipe->Is_enabled()) data.status = "CV";
+        } else if (auto *valve = dynamic_cast<JelleggorbesFojtas *>(edge)) {
+            auto *control = dynamic_cast<EpanetValve *>(edge);
+            data.type = control ? control->valve_type() :
+                valve->HasEpanetTcvMetadata() ? "TCV" : "THROTTLE_VALVE";
+            diameter = sqrt(4 * edge->Get_Aref() / 3.14159265358979323846);
+            if (control || valve->HasEpanetTcvMetadata()) {
+                auto status = valve->GetEpanetTcvStatus();
+                data.status = status == EpanetTcvStatus::Closed ? "CLOSED" :
+                    status == EpanetTcvStatus::Open ? "OPEN" : "ACTIVE";
+            }
+        } else if (data.type == "Szivattyu") data.type = "PUMP";
+        if (diameter > 0) {
+            ostringstream value; value << setprecision(15) << diameter;
+            data.diameter = value.str();
+        }
+        model_link_metadata.push_back(data);
+    }
+}
+
+static string BoundaryCsv(const string &value) {
+    string result = "\"";
+    for (char c : value) { if (c == '"') result += '"'; result += c; }
+    return result + "\"";
+}
+
+void SaveBoundaryLinks() {
+    ofstream output("boundary_links.csv", ios::trunc);
+    if (!output) throw diagnostics::Error("SPLIT.OUTPUT", "Cannot write boundary_links.csv.");
+    output << "link_id,link_type,start_node,end_node,start_dma,end_dma,diameter_m,model_status\n";
+    for (int index : pipe_idx) {
+        auto *edge = wds->agelemek.at(index);
+        int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
+        if (a < 0 || b < 0 || best.at(a) == best.at(b)) continue;
+        const auto &data = model_link_metadata.at(index);
+        output << BoundaryCsv(edge->Get_nev()) << ',' << BoundaryCsv(data.type) << ','
+               << BoundaryCsv(edge->Get_Cspe_Nev()) << ',' << BoundaryCsv(edge->Get_Cspv_Nev()) << ','
+               << best.at(a) << ',' << best.at(b) << ',' << data.diameter << ',' << data.status << '\n';
+    }
+    output.close();
+    if (!output) throw diagnostics::Error("SPLIT.OUTPUT", "Failed writing boundary_links.csv.");
+    logfile_write("\nSaved DMA boundary links to boundary_links.csv.\n", 0);
+}
+
+void BuildCutComponents() {
+    vector<vector<int>> fixed(n_n);
+    for (int index : pipe_idx) {
+        auto *edge = wds->agelemek.at(index);
+        const int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
+        if (a < 0 || b < 0) continue;
+        if (dynamic_cast<JelleggorbesFojtas *>(edge) == nullptr) {
+            fixed[a].push_back(b); fixed[b].push_back(a);
+        }
+    }
+    cut_component.assign(n_n, -1);
+    int count = 0;
+    for (int node = 0; node < n_n; ++node) {
+        if (cut_component[node] >= 0) continue;
+        queue<int> todo; todo.push(node); cut_component[node] = count;
+        while (!todo.empty()) {
+            int current = todo.front(); todo.pop();
+            for (int next : fixed[current]) if (cut_component[next] < 0) {
+                cut_component[next] = count; todo.push(next);
+            }
+        }
+        ++count;
+    }
+    if (n_comm < 1 || n_comm > count)
+        throw diagnostics::Error("SPLIT.CUT_INFEASIBLE",
+            "Cannot form " + to_string(n_comm) + " communities by closing valves: only " +
+            to_string(count) + " indivisible non-valve components exist.");
+    cut_adjacency.assign(count, {});
+    for (int index : pipe_idx) {
+        auto *edge = wds->agelemek.at(index);
+        int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
+        if (a < 0 || b < 0) continue;
+        a = cut_component[a]; b = cut_component[b];
+        if (a != b) { cut_adjacency[a].push_back(b); cut_adjacency[b].push_back(a); }
+    }
+    vector<bool> seen(count, false); queue<int> todo; todo.push(0); seen[0] = true;
+    while (!todo.empty()) {
+        int current = todo.front(); todo.pop();
+        for (int next : cut_adjacency[current]) if (!seen[next]) {
+            seen[next] = true; todo.push(next);
+        }
+    }
+    if (find(seen.begin(), seen.end(), false) != seen.end())
+        throw diagnostics::Error("SPLIT.CUT_INFEASIBLE", "Valve-only partitioning requires a connected physical graph.");
+    logfile_write("\nValve-only boundaries: " + to_string(count) + " indivisible non-valve components.\n", 0);
+}
+
+Genome BuildValveMembership(const Genome &seeds) {
+    Genome component_membership(cut_adjacency.size(), -1);
+    queue<int> frontier;
+    // Repair duplicate seeds at component level, guaranteeing nonempty zones.
+    for (int community = 0; community < n_comm; ++community) {
+        int node = seeds.at(community);
+        int component = node >= 0 && node < n_n ? cut_component[node] : -1;
+        if (component < 0 || component_membership[component] >= 0)
+            component = static_cast<int>(find(component_membership.begin(), component_membership.end(), -1) - component_membership.begin());
+        component_membership.at(component) = community;
+        frontier.push(component);
+    }
+    while (!frontier.empty()) {
+        int current = frontier.front(); frontier.pop();
+        for (int next : cut_adjacency[current]) if (component_membership[next] < 0) {
+            component_membership[next] = component_membership[current]; frontier.push(next);
+        }
+    }
+    Genome membership(n_n);
+    for (int node = 0; node < n_n; ++node) membership[node] = component_membership[cut_component[node]];
+    return membership;
+}
+
 Genome BuildConnectedMembership(const Genome &raw_seeds) {
     if (raw_seeds.size() != static_cast<std::size_t>(n_comm)) {
         throw invalid_argument("The modularity genome must contain one seed per segment");
     }
+
+    if (cut_mode == "valves_only") return BuildValveMembership(raw_seeds);
 
     Genome seeds = raw_seeds;
     vector<bool> used(static_cast<std::size_t>(n_n), false);
@@ -1498,17 +1677,19 @@ double Q_Objective(const Genome &genome) {
             n_c++;
     }
 
-    // Modularity with weight W, p = abs(Apn.transpose()) * w
+    // Balance either graph strength or positive base consumption per DMA.
     Qmod = 0.;
     double Qtmp;
     for (int m = 0; m < n_comm; m++) {
         Qtmp = 0.;
         for (int i = 0; i < n_n; i++) {
             if (genome.at(i) == m) {
-                Qtmp += p(i);
+                Qtmp += balance_type == "demand" ? balance_demands.at(i) : p(i);
             }
         }
-        Qmod += (Qtmp / 2. / sumW) * (Qtmp / 2. / sumW);
+        const double share = balance_type == "demand"
+            ? Qtmp / total_balance_demand : Qtmp / 2. / sumW;
+        Qmod += share * share;
     }
 
     double Q = 1. - ((double) n_c / (double) n_p) - Qmod;
@@ -1657,10 +1838,22 @@ void LoadMatrices(MatrixXd & A, VectorXd & W, VectorXd & p, string weight_type) 
 
 void LoadSystem(string fname) {
 
-    wds = make_unique<Staci>(fname.c_str());
+    const bool topology_only = obj_type == "modularity" && weight_type == "topology";
+    wds = make_unique<Staci>(fname, topology_only,
+        topology_only ? Staci::LoadPurpose::Topology : Staci::LoadPurpose::Hydraulics);
     wds->build_system();
-    wds->ini();
-    wds->solve_system();
+    CaptureModelLinkMetadata();
+    if (balance_type == "demand") CaptureBalanceDemands();
+    if (topology_only) {
+        logfile_write("\nTopology-only partition: all physical links, including closed pipes/valves; "
+                      "no hydraulic solve. Membership does not imply hydraulic supply.\n", 0);
+    } else {
+        wds->ini();
+        if (!wds->solve_system())
+            throw diagnostics::Error("SPLIT.HYDRAULICS",
+                "Partition weights require a converged hydraulic solution.",
+                diagnostics::calculation_error);
+    }
 
     n_n = wds->cspok.size();
 
@@ -1703,6 +1896,16 @@ void Load_Settings() {
     fname = settings.text("fname");
     logfilename = settings.text("logfilename");
     obj_type = settings.text("obj_type");
+    balance_type = settings.contains("balance_type") ? settings.text("balance_type") : "degree";
+    if (balance_type != "degree" && balance_type != "demand")
+        input_config::fail(settings_file, "balance_type must be degree or demand.");
+    if (balance_type == "demand" && obj_type != "modularity")
+        input_config::fail(settings_file, "demand balance requires the modularity partition objective.");
+    cut_mode = settings.contains("cut_mode") ? settings.text("cut_mode") : "any_link";
+    if (cut_mode != "any_link" && cut_mode != "valves_only")
+        input_config::fail(settings_file, "cut_mode must be any_link or valves_only.");
+    if (cut_mode == "valves_only" && obj_type != "modularity")
+        input_config::fail(settings_file, "valves_only requires the modularity partition objective.");
 
     popsize = settings.integer("popsize");
     ngen = settings.integer("ngen");
@@ -1717,6 +1920,8 @@ void Load_Settings() {
     msg << "Settings:" << endl << endl;
     msg << "\t global_debug_level     : " << global_debug_level << endl;
     msg << "\t n_comm                 : " << n_comm << endl;
+    msg << "\t balance_type           : " << balance_type << endl;
+    msg << "\t cut_mode               : " << cut_mode << endl;
     msg << "\t obj_type               : " << obj_type << endl;
     msg << "\t weight_type            : " << weight_type << endl;
     msg << "\t weight_type_mod        : " << weight_type_mod << " (used to allocate nodes in communities)" << endl;

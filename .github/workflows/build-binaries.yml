@@ -148,10 +148,10 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ steps.ccache.outputs.cache-primary-key }}
 
-      - name: Test hydraulics and flushing
+      - name: Test hydraulics, flushing and partitioning
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit "${{ github.workspace }}/build/ctest-results.xml"
 
-      - name: Require all EPANET reference tests to pass
+      - name: Require EPANET reference and S24_V3 release tests to pass
         run: python tests/check_ci_test_results.py build/ctest-results.xml
 
       - name: Upload numerical test reports

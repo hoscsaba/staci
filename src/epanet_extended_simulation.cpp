@@ -9,6 +9,9 @@
 #include "JelleggorbesFojtas.h"
 #include "Staci.h"
 #include "epanet_water_age.h"
+#include "quality_model.h"
+#include "quality_reactions.h"
+#include <chrono>
 #include "epanet_steady_quality.h"
 #include "eps_result_writer.h"
 
@@ -466,7 +469,7 @@ std::string csv(const std::string &value) {
 
 class SimulationModel {
 public:
-    explicit SimulationModel(const std::string &filename)
+    explicit SimulationModel(const std::string &filename, const std::string &requested = "", const nlohmann::json &control = nlohmann::json::object())
         : filename_(filename), flow_units_("LPS"), demand_multiplier_(1.0),
           pressure_units_(""), specific_gravity_(1.0), start_clock_s_(0),
           duration_s_(0), hydraulic_step_s_(3600), pattern_step_s_(3600),
@@ -477,7 +480,28 @@ public:
           global_bulk_per_s_(0.0), global_wall_mps_(0.0) {
         parse_file();
         parse_options();
+        control_ = control;
+        if (control_.value("case_type", "") == "tracer") trace_node_ = control_.at("source_node").get<std::string>();
+        if (!requested.empty()) {
+            const auto mode = upper(requested);
+            if (mode != "TRACER" && mode != "TRACE" && mode != "AGE" && mode != "CHEMICAL" && mode != "CHLORINE" && mode != "BOTH")
+                throw diagnostics::Error("QUALITY.MODE", "Unknown quality mode: " + requested, diagnostics::input_error);
+            quality_age_ = mode == "AGE" || mode == "BOTH";
+            quality_chemical_ = mode != "AGE";
+            tracer_ = mode == "TRACER" || mode == "TRACE";
+            if (mode != "TRACE") trace_node_.clear();
+            if (mode == "TRACE" && trace_node_.empty())
+                throw diagnostics::Error("QUALITY.TRACE_NODE", "TRACE requires [OPTIONS] QUALITY TRACE <node>.", diagnostics::input_error);
+        }
+        if (tracer_) quality_definition_ = quality::Definition::tracer(!trace_node_.empty());
+        else if (quality_age_ && !quality_chemical_) quality_definition_ = quality::Definition::water_age();
         parse_times();
+        input_duration_s_ = duration_s_;
+        if (!control_.empty() && control_.at("mode") == "eps") {
+            duration_s_ = control_.at("tmax_s").get<long long>();
+            quality_timestep_s_ = report_step_s_ = control_.at("dt_s").get<long long>();
+            report_start_s_ = 0;
+        }
         parse_patterns();
         if (default_pattern_.empty() && patterns_.count("1")) default_pattern_ = "1";
         parse_demands();
@@ -486,6 +510,50 @@ public:
         parse_controls();
         parse_rules();
         parse_status();
+        if (tracer_) {
+            global_bulk_per_s_ = global_wall_mps_ = 0.0;
+            pipe_bulk_per_s_.clear(); pipe_wall_mps_.clear(); tank_bulk_per_s_.clear();
+            bulk_order_ = wall_order_ = 1.0;
+            if (!trace_node_.empty()) {
+                initial_quality_kgm3_.clear(); chemical_sources_.clear();
+                initial_quality_kgm3_[trace_node_] = 1.0;
+            }
+        }
+        if (!control_.empty()) {
+            if (quality_age_) initial_age_s_.clear(); // schema 3 starts with fresh water
+            if (tracer_) {
+                quality_definition_.id = "tracer";
+                quality_definition_.quantities = {{"source_percentage", "%"}};
+            }
+            if (control_.at("case_type") == "chlorine") {
+                quality_definition_.id = "chlorine_first_order";
+                chemical_name_ = "Chlorine";
+                chemical_units_ = "mg/L"; // imported values are already converted to SI
+                global_bulk_per_s_ = control_.at("bulk_decay_per_day").get<double>() / 86400.0;
+                global_wall_mps_ = control_.at("wall_decay_m_per_day").get<double>() / 86400.0;
+                pipe_bulk_per_s_.clear(); pipe_wall_mps_.clear(); tank_bulk_per_s_.clear();
+                bulk_order_ = wall_order_ = 1.0;
+                if (control_.contains("initial_concentration_mg_l")) {
+                    const double initial = control_.at("initial_concentration_mg_l").get<double>() * 0.001;
+                    initial_quality_kgm3_.clear();
+                    for (const auto &section : {"JUNCTIONS", "RESERVOIRS", "TANKS"})
+                        for (const auto &record : records(section)) if (!record.fields.empty()) initial_quality_kgm3_[record.fields[0]] = initial;
+                }
+                if (control_.contains("sources")) {
+                    chemical_sources_.clear();
+                    for (const auto &source : control_.at("sources")) {
+                        ChemicalSourceDefinition definition;
+                        const auto type = source.at("type").get<std::string>();
+                        definition.type = type == "CONCEN" ? EpanetChemicalSourceType::Concentration :
+                            type == "MASS" ? EpanetChemicalSourceType::Mass :
+                            type == "FLOWPACED" ? EpanetChemicalSourceType::FlowPaced : EpanetChemicalSourceType::Setpoint;
+                        definition.strength_si = source.at("strength").get<double>() * (type == "MASS" ? 1e-6 / 60.0 : 0.001);
+                        definition.pattern_id = source.value("pattern_id", "");
+                        chemical_sources_[source.at("node_id").get<std::string>()] = definition;
+                    }
+                }
+            }
+        }
     }
 
     bool solve_initial(Staci &system) {
@@ -592,6 +660,7 @@ public:
         std::map<std::string, Csomopont *> nodes;
         for (Csomopont *node : system.cspok)
             nodes[node->Get_nev()] = node;
+        validate_tracer(nodes);
         std::map<std::string, Agelem *> links;
         for (Agelem *link : system.agelemek)
             links[link->Get_nev()] = link;
@@ -732,35 +801,31 @@ public:
                     std::sqrt(4.0 * tank.area_m2 / 3.14159265358979323846)});
         }
 
-        std::unique_ptr<EpanetWaterAgeModel> water_age;
+        std::unique_ptr<quality::Transport> water_age;
         if (quality_age_) {
-            std::vector<EpanetWaterAgeNode> age_nodes;
-            age_nodes.reserve(result_nodes.size());
-            for (const EpsNodeInfo &node : result_nodes)
-                age_nodes.push_back(EpanetWaterAgeNode{node.type == "RESERVOIR"});
-            std::vector<EpanetWaterAgeLink> age_links;
-            age_links.reserve(result_links.size());
-            for (const EpsLinkInfo &link : result_links) {
-                double volume = 0.0;
-                if (link.type == "PIPE" && std::isfinite(link.length_m) &&
-                    std::isfinite(link.diameter_m) && link.length_m > 0.0 &&
-                    link.diameter_m > 0.0) {
-                    const double area = 3.14159265358979323846 *
-                        link.diameter_m * link.diameter_m / 4.0;
-                    volume = area * link.length_m;
-                }
-                age_links.push_back(EpanetWaterAgeLink{
-                    link.from_node, link.to_node, volume});
+            for (const auto &record : records("MIXING"))
+                if (record.fields.size() > 1 && upper(record.fields[1]) != "MIXED")
+                    throw diagnostics::Error("QUALITY.AGE_MIXING", "Water age supports MIXED tank storage only.", diagnostics::input_error);
+            std::vector<EpanetChemicalNode> age_nodes;
+            for (const auto &node : result_nodes) {
+                const auto initial = initial_age_s_.find(node.id);
+                age_nodes.push_back({initial == initial_age_s_.end() ? 0.0 : initial->second,
+                                     node.type == "RESERVOIR"});
             }
-            water_age = std::make_unique<EpanetWaterAgeModel>(
-                std::move(age_nodes), std::move(age_links),
-                static_cast<double>(quality_timestep_s_));
-            if (!tanks.empty())
-                warn("QUALITY", "AGE", 0,
-                     "Tank mixing is not yet represented by the EPS water-age model; tank nodes use junction mixing.");
+            for (const auto &tank : tanks)
+                age_nodes.at(node_indices.at(tank.id)).tank_volume_m3 = tank_volume_at_level(tank, tank.level_m);
+            std::vector<EpanetChemicalLink> age_links;
+            for (const auto &link : result_links) {
+                const double volume = link.type == "PIPE" ?
+                    3.14159265358979323846 * link.diameter_m * link.diameter_m * link.length_m / 4.0 : 0.0;
+                age_links.push_back({link.from_node, link.to_node, volume, 0.0,
+                                    age_nodes.at(link.to_node).initial_concentration_kgm3});
+            }
+            water_age = std::make_unique<quality::Transport>(quality::Definition::water_age(),
+                std::move(age_nodes), std::move(age_links), static_cast<double>(quality_timestep_s_), 1e-9);
         }
 
-        std::unique_ptr<EpanetChemicalModel> chemical;
+        std::unique_ptr<quality::Transport> chemical;
         if (quality_chemical_) {
         for (const auto &record : records("MIXING"))
             if (quality_chemical_ && record.fields.size() > 1 && upper(record.fields[1]) != "MIXED")
@@ -768,6 +833,7 @@ public:
                     "': chemical EPS currently supports MIXED storage; requested " + record.fields[1] +
                     " requires a different tank mixing model.", diagnostics::input_error);
             for (const auto &record : records("REACTIONS")) {
+                if (tracer_ || !control_.empty()) continue;
                 if (record.fields.size() < 3) continue;
                 const auto option = upper(record.fields[0]);
                 const double value = parse_number(record.fields[2], "reaction option");
@@ -802,6 +868,9 @@ public:
                 if (upper(record.fields[0]) == "DIFFUSIVITY")
                     diffusivity *= parse_number(record.fields[1], "diffusivity");
             }
+            // First-order gradients must not be collapsed into a mixed pipe
+            // by the legacy EPANET concentration-merging tolerance.
+            if (!control_.empty() && quality_definition_.id == "chlorine_first_order") concentration_tolerance = 1e-12;
             if (!(viscosity > 0.0) || diffusivity < 0.0 || concentration_tolerance < 0.0)
                 throw diagnostics::Error("EPANET.QUALITY_OPTIONS", "Viscosity must be positive; diffusivity and quality tolerance must be non-negative.");
             std::vector<EpanetChemicalLink> chemical_links;
@@ -824,17 +893,29 @@ public:
                         ? global_wall_mps_ : wall->second;
 
                 }
-                const double to = chemical_nodes[link.to_node].initial_concentration_kgm3;
+                const double to = trace_node_.empty()
+                    ? chemical_nodes[link.to_node].initial_concentration_kgm3 : 0.0;
                 chemical_links.push_back(EpanetChemicalLink{
                     link.from_node, link.to_node, volume, reaction,
                     to, link.diameter_m, link.length_m, wall_mps, viscosity, diffusivity});
             }
-            chemical = std::make_unique<EpanetChemicalModel>(
-                std::move(chemical_nodes), std::move(chemical_links),
+            if (!trace_node_.empty()) {
+                if (!node_indices.count(trace_node_))
+                    throw diagnostics::Error("QUALITY.TRACE_NODE", "Unknown trace node: " + trace_node_, diagnostics::input_error);
+                chemical_nodes.at(node_indices.at(trace_node_)).trace_origin = true;
+            }
+            chemical = std::make_unique<quality::Transport>(
+                quality_definition_, std::move(chemical_nodes), std::move(chemical_links),
                 static_cast<double>(quality_timestep_s_), concentration_tolerance);
 
         }
 
+        std::ofstream quality_output;
+        if (tracer_ || quality_age_ || !control_.empty()) {
+            quality_output.open(prefix + "-quality.jsonl");
+            if (!quality_output) throw std::runtime_error("Cannot create quality results.");
+            write_quality_metadata(quality_output, "eps");
+        }
         std::ofstream node_output((prefix + "-nodes.csv").c_str(), std::ios::trunc);
         std::ofstream link_output((prefix + "-links.csv").c_str(), std::ios::trunc);
         std::ofstream tank_output((prefix + "-tanks.csv").c_str(), std::ios::trunc);
@@ -842,8 +923,8 @@ public:
         if (!node_output || !link_output || !tank_output || !summary_output)
             throw std::runtime_error("Cannot create EPS CSV output files with prefix: " + prefix);
 
-        node_output << "time_seconds,node_id,elevation_m,pressure_head_m,total_head_m,demand_m3s,converged,water_age_s,chlorine_kgm3\n";
-        link_output << "time_seconds,link_id,type,node_from,node_to,flow_m3s,velocity_mps,headloss_m,status,converged,water_age_s,chlorine_kgm3\n";
+        node_output << "time_seconds,node_id,elevation_m,pressure_head_m,total_head_m,demand_m3s,converged,water_age_s," << (tracer_ ? (!trace_node_.empty() ? (control_.empty() ? "origin_fraction" : "source_percentage") : "tracer_kgm3") : "chlorine_kgm3") << "\n";
+        link_output << "time_seconds,link_id,type,node_from,node_to,flow_m3s,velocity_mps,headloss_m,status,converged,water_age_s," << (tracer_ ? (!trace_node_.empty() ? (control_.empty() ? "origin_fraction" : "source_percentage") : "tracer_kgm3") : "chlorine_kgm3") << "\n";
         tank_output << "time_seconds,tank_id,level_m,volume_m3,inflow_m3s,min_level_m,max_level_m,converged\n";
         node_output << std::setprecision(15);
         link_output << std::setprecision(15);
@@ -907,7 +988,8 @@ public:
         EpsOutputMetadata output_metadata{
             filename_, duration_s_, hydraulic_step_s_, simulation_step_s,
             pattern_step_s_, report_step_s_, quality_timestep_s_, quality_age_,
-            quality_chemical_, chemical_name_};
+            quality_chemical_, chemical_name_, quality_definition_.id,
+            quality_definition_.quantities.front().id, quality_definition_.quantities.front().unit};
         EpsResultWriter result_writer(prefix, result_nodes, result_links,
                                       result_tanks, output_metadata, 16);
         if (!result_writer.hdf5_enabled())
@@ -953,7 +1035,12 @@ public:
             }
         };
         long long time_s = 0;
+        long long stop_at_s = -1;
+        std::string stop_tank;
+        bool converged = true;
         while (time_s <= duration_s_) {
+            const bool frozen = !control_.empty() && time_s > input_duration_s_;
+            if (!frozen) {
             for (const auto &entry : tank_closed_links)
                 entry.first->Set_enabled(entry.second);
             tank_closed_links.clear();
@@ -966,7 +1053,7 @@ public:
             }
             apply_time_controls(links, time_s);
 
-            bool converged = system.solve_system();
+            converged = system.solve_system();
             std::size_t control_iteration = 0;
             for (; control_iteration < control_iterations; ++control_iteration) {
                 if (!apply_node_controls(links, nodes, tanks))
@@ -978,22 +1065,35 @@ public:
                      "Node-based controls did not reach a stable state; the last state was retained.");
 
             settle_tank_link_limits(converged);
+            }
+            const auto quality_flow_state = quality_flows(system, result_link_objects);
             ++state_count;
             if (!converged)
                 ++failed_count;
 
-            if (should_report(time_s)) {
+            // The held hydraulic state may not be continued through a tank limit.
+            // Stop at the last whole second at/before that limit (no overshoot).
+            if (!control_.empty() && time_s >= input_duration_s_ && time_s < duration_s_) {
+                for (const auto &tank : tanks) {
+                    const double flow = tank.boundary->Get_Q();
+                    if (std::abs(flow) <= 1e-12) continue;
+                    const double remaining = (tank_volume_at_level(tank, flow > 0 ? tank.max_level_m : tank.min_level_m)
+                        - tank_volume_at_level(tank, tank.level_m)) / flow;
+                    if (remaining < duration_s_ - time_s - 1e-9) {
+                        const auto stop = time_s + static_cast<long long>(std::floor(std::max(0.0, remaining) + 1e-9));
+                        if (stop_at_s < 0 || stop < stop_at_s) { stop_at_s = stop; stop_tank = tank.id; }
+                    }
+                }
+            }
+            if (should_report(time_s) || (!control_.empty() && (time_s == duration_s_ || time_s == stop_at_s))) {
                 std::vector<double> node_age;
                 std::vector<double> link_age;
                 std::vector<double> node_chlorine;
                 std::vector<double> link_chlorine;
-                std::vector<double> flows;
-                flows.reserve(result_link_objects.size());
-                for (Agelem *link : result_link_objects)
-                    flows.push_back(link->Get_Q());
+                const auto &flows = quality_flow_state;
                 if (water_age) {
-                    node_age = water_age->node_age_s();
-                    link_age = water_age->link_average_age_s(flows);
+                    node_age = water_age->node_values();
+                    link_age = water_age->link_values(flows);
                 }
                 if (chemical) {
                     std::vector<double> external(result_nodes.size(), 0.0);
@@ -1012,14 +1112,33 @@ public:
                     // duration=0 updates instantaneous zero-volume links and
                     // applies boundary/source concentrations before reporting.
                     chemical->advance(0.0, flows, external, sources);
-                    node_chlorine = chemical->node_concentration_kgm3();
-                    link_chlorine = chemical->link_average_concentration_kgm3(flows);
+                    node_chlorine = chemical->node_values();
+                    link_chlorine = chemical->link_values(flows);
+                }
+                if (!control_.empty() && tracer_) {
+                    for (auto &value : node_chlorine) value *= 100.0;
+                    for (auto &value : link_chlorine) value *= 100.0;
                 }
                 const EpsResultFrame frame = collect_frame(
                     system, result_nodes, result_links, result_link_objects,
                     tanks, time_s, converged, node_age, link_age,
                     node_chlorine, link_chlorine);
                 result_writer.append(frame);
+                if (tracer_ || quality_age_ || !control_.empty()) {
+                    std::vector<std::string> ids, link_ids, statuses(result_nodes.size(), "valid");
+                    for (const auto &n : result_nodes) ids.push_back(n.id);
+                    for (const auto &l : result_links) link_ids.push_back(l.id);
+                    std::vector<double> exchange(result_nodes.size(), 0.0);
+                    for (std::size_t e = 0; e < result_links.size(); ++e) {
+                        exchange[result_links[e].from_node] += std::abs(flows[e]);
+                        exchange[result_links[e].to_node] += std::abs(flows[e]);
+                    }
+                    for (std::size_t n = 0; n < result_nodes.size(); ++n)
+                        if (exchange[n] <= 1e-12 && result_nodes[n].type == "JUNCTION" && result_nodes[n].id != trace_node_)
+                            statuses[n] = "no_exchange";
+                    if (!converged) std::fill(statuses.begin(), statuses.end(), "hydraulic_failure");
+                    write_quality_frame(quality_output, time_s, ids, link_ids, quality_age_ ? node_age : node_chlorine, quality_age_ ? link_age : link_chlorine, statuses, flows);
+                }
                 write_state(node_output, link_output, tank_output, result_nodes,
                             result_links, result_tanks, frame);
             }
@@ -1027,34 +1146,36 @@ public:
             // Capture before scan_rules: it may schedule future link statuses.
             const auto transport_frame = collect_frame(system, result_nodes, result_links,
                 result_link_objects, tanks, time_s, converged, {}, {}, {}, {});
-            if (time_s == duration_s_) {
+            if (time_s == duration_s_ || time_s == stop_at_s) {
                 write_transport(transport_frame, time_s); // terminal snapshot, zero duration
                 break;
             }
             const long long next_grid_s =
                 (time_s / simulation_step_s + 1) * simulation_step_s;
             long long next_state_s = std::min(next_grid_s, duration_s_);
-            const long long control_event_s = next_time_control_event(time_s);
-            if (control_event_s > time_s && control_event_s <= duration_s_)
-                next_state_s = std::min(next_state_s, control_event_s);
-            next_state_s = next_tank_event(tanks, time_s, next_state_s);
-            if (!rule_engine_.empty())
-                next_state_s = scan_rules(links, nodes, tanks, time_s, next_state_s);
+            if (control_.empty() || time_s < input_duration_s_) {
+                if (!control_.empty()) next_state_s = std::min(next_state_s, input_duration_s_);
+                const long long control_event_s = next_time_control_event(time_s);
+                if (control_event_s > time_s && control_event_s <= duration_s_)
+                    next_state_s = std::min(next_state_s, control_event_s);
+                next_state_s = next_tank_event(tanks, time_s, next_state_s);
+                if (!rule_engine_.empty())
+                    next_state_s = scan_rules(links, nodes, tanks, time_s, next_state_s);
+            }
+            if (stop_at_s >= 0) next_state_s = std::min(next_state_s, stop_at_s);
             const long long step_s = next_state_s - time_s;
             if (step_s <= 0) throw std::runtime_error("EPS hydraulic time integration stalled");
             write_transport(transport_frame, next_state_s);
             if (water_age) {
-                std::vector<double> flows;
-                flows.reserve(result_link_objects.size());
-                for (Agelem *link : result_link_objects)
-                    flows.push_back(link->Get_Q());
-                water_age->advance(static_cast<double>(step_s), flows);
+                const auto &flows = quality_flow_state;
+                std::vector<double> external(result_nodes.size(), 0.0);
+                for (std::size_t n = 0; n < system.cspok.size(); ++n)
+                    external[n] = -system.cspok[n]->Get_dprop("demand") / 3600.0;
+                water_age->advance(static_cast<double>(step_s), flows, external,
+                    std::vector<EpanetChemicalSource>(result_nodes.size()));
             }
             if (chemical) {
-                std::vector<double> flows;
-                flows.reserve(result_link_objects.size());
-                for (Agelem *link : result_link_objects)
-                    flows.push_back(link->Get_Q());
+                const auto &flows = quality_flow_state;
                 std::vector<double> external(result_nodes.size(), 0.0);
                 std::vector<EpanetChemicalSource> sources(result_nodes.size());
                 for (std::size_t index = 0; index < system.cspok.size(); ++index)
@@ -1086,8 +1207,8 @@ public:
                        << "effective_simulation_timestep_seconds," << simulation_step_s << "\n"
                        << "pattern_timestep_seconds," << pattern_step_s_ << "\n"
                        << "report_timestep_seconds," << report_step_s_ << "\n"
-                       << "quality_mode," << (quality_age_ ? "AGE" :
-                           (quality_chemical_ ? "CHEMICAL" : "NONE")) << "\n"
+                       << "quality_mode," << (tracer_ ? upper(quality_definition_.id) : (quality_age_ ? "AGE" :
+                           (quality_chemical_ ? "CHEMICAL" : "NONE"))) << "\n"
                        << "quality_timestep_seconds," << quality_timestep_s_ << "\n"
                        << "simple_controls," << controls_.size() << "\n"
                        << "rules," << rule_engine_.size() << "\n"
@@ -1106,6 +1227,17 @@ public:
         else
         std::cout << "Results: " << prefix
                       << ".meta.json and SI CSV files (HDF5 unavailable).\n";
+        if (stop_at_s >= 0 && time_s == stop_at_s) {
+            std::ifstream input(prefix + ".meta.json");
+            nlohmann::json metadata; input >> metadata; input.close();
+            metadata["simulation"]["status"] = "partial";
+            metadata["simulation"]["actual_end_s"] = time_s;
+            metadata["simulation"]["stop_tank"] = stop_tank;
+            std::ofstream output(prefix + ".meta.json"); output << metadata.dump(2) << '\n';
+            throw diagnostics::Error("QUALITY.TANK_LIMIT_HOLD", "Tank '" + stop_tank +
+                "' reaches its limit under the held final hydraulic state. Partial results end at " + std::to_string(time_s) +
+                " s (last safe whole second).", diagnostics::partial_failure);
+        }
         if (failed_count)
             throw diagnostics::Error("EPANET.EPS_PARTIAL_FAILURE", "Network '" + filename_ +
                 "': " + std::to_string(failed_count) + " of " + std::to_string(state_count) +
@@ -1116,28 +1248,35 @@ public:
     void run_steady_quality(Staci &system, const std::string &prefix,
                             const std::string &requested_mode,
                             bool compute_sensitivity) {
+        if (tracer_ && compute_sensitivity)
+            throw diagnostics::Error("QUALITY.TRACER_SENSITIVITY", "Tracer sensitivities are not implemented for corrected physical transport flows.", diagnostics::input_error);
         std::string mode = upper(trim(requested_mode));
         bool solve_age = quality_age_;
         bool solve_chemical = quality_chemical_;
         if (!mode.empty()) {
             solve_age = mode == "AGE" || mode == "BOTH";
             solve_chemical = mode == "CHEMICAL" || mode == "CHLORINE" ||
-                             mode == "BOTH";
+                             mode == "BOTH" || mode == "TRACER" || mode == "TRACE";
             if (!solve_age && !solve_chemical)
                 throw std::runtime_error(
-                    "--quality-mode must be age, chemical, chlorine or both.");
+                    "--quality-mode must be tracer, trace, age, chemical, chlorine or both.");
         }
+        if (solve_age || !control_.empty())
+            for (const auto &record : records("MIXING"))
+                if (record.fields.size() > 1 && upper(record.fields[1]) != "MIXED")
+                    throw diagnostics::Error("QUALITY.AGE_MIXING", "Water age supports MIXED tank storage only.", diagnostics::input_error);
         if (!solve_age && !solve_chemical)
             throw std::runtime_error(
                 "No water-quality mode is selected in [OPTIONS] QUALITY or --quality-mode.");
-        if (std::abs(bulk_order_ - 1.0) > 1.0e-12 ||
-            std::abs(wall_order_ - 1.0) > 1.0e-12)
+        if (solve_chemical && (std::abs(bulk_order_ - 1.0) > 1.0e-12 ||
+            std::abs(wall_order_ - 1.0) > 1.0e-12))
             throw std::runtime_error(
                 "Steady chemical quality requires first-order bulk and wall reactions.");
 
         std::map<std::string, Csomopont *> nodes;
         for (Csomopont *node : system.cspok)
             nodes[node->Get_nev()] = node;
+        validate_tracer(nodes);
         std::map<std::string, Agelem *> links;
         for (Agelem *link : system.agelemek)
             links[link->Get_nev()] = link;
@@ -1157,9 +1296,13 @@ public:
                 boundary->second->Set_enabled(true);
             }
         }
-        if (!tank_definitions_.empty())
-            warn("QUALITY", "STEADY", 0,
-                 "Tank nodes are fixed quality boundaries at their imported initial values for this hydraulic snapshot; transient storage and mixing require EPS.");
+        if (!tank_definitions_.empty()) {
+            const std::string message = "Tank nodes are prescribed quality boundaries at their initial values for this hydraulic snapshot; this is not a storage equilibrium. Use EPS for storage and mixing.";
+            if (solve_age) diagnostics::warning("QUALITY.AGE_TANK_SNAPSHOT", "Steady tank age uses the initial storage volume and hydraulic flows frozen in time; use EPS for changing storage.");
+            else if (!control_.empty()) diagnostics::warning("QUALITY.TANK_SNAPSHOT", "Steady tank quality uses frozen initial storage and inflows; EPS is required for changing storage.");
+            else if (tracer_) diagnostics::warning("QUALITY.TANK_BOUNDARY", message);
+            else warn("QUALITY", "STEADY", 0, message);
+        }
 
         for (const auto &status : initial_status_) {
             const auto link = links.find(status.first);
@@ -1217,7 +1360,10 @@ public:
                                         tank_ids.count(id) != 0;
             EpanetSteadyQualityNode quality_node;
             quality_node.id = id;
-            quality_node.fixed_age = fixed_boundary;
+            quality_node.fixed_age = reservoir_ids.count(id) != 0;
+            if (tank_ids.count(id))
+                for (const auto &tank : tank_definitions_) if (tank.id == id)
+                    quality_node.age_storage_volume_m3 = tank_volume_at_level(tank, tank.level_m);
             quality_node.fixed_chemical = fixed_boundary;
             quality_node.fixed_concentration_kgm3 =
                 initial == initial_quality_kgm3_.end() ? 0.0 : initial->second;
@@ -1257,11 +1403,26 @@ public:
             }
             quality_link_objects.push_back(link);
             quality_links.push_back(EpanetSteadyQualityLink{
-                link->Get_nev(), from->second, to->second, link->Get_Q(),
+                link->Get_nev(), from->second, to->second, link->Is_enabled() ? link->Get_Q() : 0.0,
                 volume, reaction});
             wall_coefficients.push_back(wall_mps);
         }
 
+        const auto physical_flows = quality_flows(system, quality_link_objects);
+        for (std::size_t i = 0; i < quality_links.size(); ++i) {
+            quality_links[i].flow_m3s = physical_flows[i];
+            if (!control_.empty() && quality_definition_.id == "chlorine_first_order" && quality_link_objects[i]->GetType() == "Cso") {
+                double viscosity = 1.1e-5 * 0.3048 * 0.3048, diffusivity = 1.3e-8 * 0.3048 * 0.3048;
+                for (const auto &record : records("OPTIONS")) if (record.fields.size() > 1) {
+                    if (upper(record.fields[0]) == "VISCOSITY") viscosity *= parse_number(record.fields[1], "viscosity");
+                    if (upper(record.fields[0]) == "DIFFUSIVITY") diffusivity *= parse_number(record.fields[1], "diffusivity");
+                }
+                if (!(viscosity > 0) || diffusivity < 0) throw diagnostics::Error("QUALITY.OPTIONS", "Invalid viscosity/diffusivity.");
+                quality_links[i].reaction_coefficient_per_s = global_bulk_per_s_ + quality::wall_rate(global_wall_mps_,
+                    quality_link_objects[i]->Get_dprop("diameter"), quality_link_objects[i]->Get_dprop("length"),
+                    physical_flows[i], viscosity, diffusivity);
+            }
+        }
         std::vector<double> total_inflow(quality_nodes.size(), 0.0);
         std::vector<double> total_outflow(quality_nodes.size(), 0.0);
         for (std::size_t index = 0; index < quality_nodes.size(); ++index)
@@ -1275,6 +1436,13 @@ public:
                 total_outflow[link.to_node] -= link.flow_m3s;
             }
         }
+        if (!control_.empty() && solve_chemical)
+            for (std::size_t n = 0; n < quality_nodes.size(); ++n) if (tank_ids.count(quality_nodes[n].id)) {
+                auto &node = quality_nodes[n];
+                node.chemical_storage_loss_m3s = quality_definition_.id == "chlorine_first_order"
+                    ? -global_bulk_per_s_ * node.age_storage_volume_m3 : 0.0;
+                node.fixed_chemical = total_inflow[n] <= 1e-12 && std::abs(node.chemical_storage_loss_m3s) <= 1e-12;
+            }
         for (const auto &entry : chemical_sources_) {
             const auto found = node_index.find(entry.first);
             if (found == node_index.end())
@@ -1292,6 +1460,8 @@ public:
             } else if (entry.second.type == EpanetChemicalSourceType::FlowPaced) {
                 node.mass_source_kgs += total_inflow[found->second] * strength;
             } else if (entry.second.type == EpanetChemicalSourceType::Setpoint) {
+                if (tracer_ || !control_.empty()) throw diagnostics::Error("QUALITY.STEADY_SETPOINT",
+                    "Conditional SETPOINT requires EPS; use a reservoir CONCEN source for a prescribed steady boundary.", diagnostics::input_error);
                 node.fixed_chemical = true;
                 node.fixed_concentration_kgm3 = strength;
                 warn("SOURCES", entry.first, 0,
@@ -1305,19 +1475,39 @@ public:
         // steady quality matrix remains nonsingular; it cannot affect any
         // flowing node. A source or nonzero demand is not a passive anchor.
         constexpr double kQualityFlowEpsilon = 1.0e-12;
+        std::set<std::string> decay_equilibrium_nodes;
         for (std::size_t index = 0; index < quality_nodes.size(); ++index) {
             EpanetSteadyQualityNode &node = quality_nodes[index];
             if (node.fixed_age || node.fixed_chemical ||
                 chemical_sources_.count(node.id) != 0 ||
-                std::abs(system.cspok[index]->Get_dprop("demand") / 3600.0) >
-                    kQualityFlowEpsilon ||
+                (!tracer_ && !solve_age && control_.empty() && std::abs(system.cspok[index]->Get_dprop("demand") / 3600.0) >
+                    kQualityFlowEpsilon) ||
                 total_inflow[index] > kQualityFlowEpsilon ||
                 total_outflow[index] > kQualityFlowEpsilon)
                 continue;
-            node.fixed_age = true;
+            node.fixed_age = !solve_age;
             node.fixed_chemical = true;
+            if (!control_.empty() && quality_definition_.id == "chlorine_first_order") {
+                bool has_stored_pipe = false, decay = false, growth = false;
+                for (const auto &link : quality_links)
+                    if ((link.from_node == index || link.to_node == index) && link.volume_m3 > 0) {
+                        has_stored_pipe = true;
+                        decay = decay || link.reaction_coefficient_per_s < 0;
+                        growth = growth || link.reaction_coefficient_per_s > 0;
+                    }
+                if (!has_stored_pipe) { decay = global_bulk_per_s_ < 0; growth = global_bulk_per_s_ > 0; }
+                if (growth) throw diagnostics::Error("QUALITY.STEADY_GROWTH",
+                    "Node '" + node.id + "': stagnant growing quality has no stable finite steady state; use EPS.", diagnostics::calculation_error);
+                if (decay) { node.fixed_concentration_kgm3 = 0.0; decay_equilibrium_nodes.insert(node.id); }
+            }
         }
 
+        if (!trace_node_.empty()) {
+            if (!node_index.count(trace_node_))
+                throw diagnostics::Error("QUALITY.TRACE_NODE", "Unknown trace node: " + trace_node_, diagnostics::input_error);
+            auto &origin = quality_nodes.at(node_index.at(trace_node_));
+            origin.fixed_chemical = true; origin.fixed_concentration_kgm3 = 1.0;
+        }
         EpanetSteadyQualitySensitivityInput sensitivity;
         const EpanetSteadyQualitySensitivityInput *sensitivity_pointer = nullptr;
         if (compute_sensitivity) {
@@ -1346,6 +1536,7 @@ public:
                     const std::size_t hydraulic_index = static_cast<std::size_t>(
                         std::distance(system.agelemek.begin(), original));
                     sensitivity.link_flow_derivative_m3s[qindex] =
+                        quality_links[qindex].flow_m3s == 0.0 ? 0.0 :
                         hydraulic[hydraulic_index] / object->Get_ro() * parameter_scale;
                 }
                 if (system.property_ID == "diameter" &&
@@ -1367,9 +1558,61 @@ public:
             sensitivity_pointer = &sensitivity;
         }
 
-        EpanetSteadyQualityModel model(std::move(quality_nodes), quality_links);
-        const EpanetSteadyQualityResult result =
-            model.solve(solve_age, solve_chemical, sensitivity_pointer);
+        EpanetSteadyQualityResult result = quality_definition_.steady(
+            quality_nodes, quality_links, solve_age, solve_chemical, sensitivity_pointer);
+        if (tracer_ || (!control_.empty() && solve_chemical)) {
+            for (std::size_t i = 0; i < quality_links.size(); ++i)
+                if (std::abs(quality_links[i].flow_m3s) <= 1e-12)
+                    result.link_average_concentration_kgm3[i] = (!control_.empty() && quality_links[i].reaction_coefficient_per_s < 0)
+                        ? 0.0 : (trace_node_.empty() ? quality_nodes[quality_links[i].to_node].fixed_concentration_kgm3 : 0.0);
+            if (!control_.empty() && tracer_) {
+                for (auto &value : result.node_concentration_kgm3) value *= 100.0;
+                for (auto &value : result.link_average_concentration_kgm3) value *= 100.0;
+            }
+            std::ofstream output(prefix + "-quality.jsonl");
+            if (!output) throw std::runtime_error("Cannot create quality results.");
+            write_quality_metadata(output, "steady");
+            std::vector<std::string> ids, link_ids, statuses;
+            for (std::size_t i = 0; i < quality_nodes.size(); ++i) {
+                const auto &node = quality_nodes[i]; ids.push_back(node.id);
+                std::string status = "valid";
+                if (tank_ids.count(node.id)) status = control_.empty() ? "prescribed_tank_boundary" : "frozen_volume_tank";
+                else if (!reservoir_ids.count(node.id) && node.id != trace_node_ &&
+                         total_inflow[i] <= 1e-12 && total_outflow[i] <= 1e-12) {
+                    if (decay_equilibrium_nodes.count(node.id)) {
+                        status = "decayed_stagnant";
+                        diagnostics::warning("QUALITY.STAGNANT_DECAY", "Node '" + node.id + "': no exchange; zero-concentration first-order-decay equilibrium.");
+                    } else {
+                        status = "initial_value_retained";
+                        diagnostics::warning("QUALITY.STAGNANT", "Node '" + node.id +
+                            "': no water exchange; retaining initial quality, not a uniquely determined steady concentration.");
+                    }
+                }
+                statuses.push_back(status);
+            }
+            for (const auto &link : quality_links) link_ids.push_back(link.id);
+            write_quality_frame(output, 0, ids, link_ids, result.node_concentration_kgm3,
+                                result.link_average_concentration_kgm3, statuses, physical_flows);
+        }
+        if (solve_age) {
+            std::ofstream output(prefix + "-quality.jsonl");
+            if (!output) throw std::runtime_error("Cannot create age results.");
+            write_quality_metadata(output, "steady");
+            std::vector<std::string> ids, link_ids, statuses;
+            for (std::size_t i = 0; i < quality_nodes.size(); ++i) {
+                ids.push_back(quality_nodes[i].id);
+                const bool finite = std::isfinite(result.node_age_s[i]);
+                statuses.push_back(!finite ? "unbounded_age" : (tank_ids.count(ids.back()) ? "frozen_volume_tank" : "valid"));
+                if (!finite) diagnostics::warning("QUALITY.AGE_UNBOUNDED", "Node '" + ids.back() + "': no finite steady water age; EPS can follow its continuing ageing.");
+            }
+            for (const auto &link : quality_links) link_ids.push_back(link.id);
+            const auto unbounded_links = std::count_if(result.link_average_age_s.begin(), result.link_average_age_s.end(),
+                [](double value) { return !std::isfinite(value); });
+            if (unbounded_links) diagnostics::warning("QUALITY.AGE_UNBOUNDED_LINKS",
+                std::to_string(unbounded_links) + " links have no finite steady water age; inspect unbounded_age link statuses.");
+            write_quality_frame(output, 0, ids, link_ids, result.node_age_s,
+                                result.link_average_age_s, statuses, physical_flows);
+        }
         const double missing = std::numeric_limits<double>::quiet_NaN();
         std::ofstream node_output((prefix + "-steady-nodes.csv").c_str(),
                                   std::ios::trunc);
@@ -1379,14 +1622,14 @@ public:
                                      std::ios::trunc);
         if (!node_output || !link_output || !summary_output)
             throw std::runtime_error("Cannot create steady-quality SI CSV outputs.");
-        node_output << "node_id,water_age_s,chemical_concentration_kgm3\n"
+        node_output << "node_id,water_age_s," << (!trace_node_.empty() ? (control_.empty() ? "origin_fraction" : "source_percentage") : "chemical_concentration_kgm3") << "\n"
                     << std::setprecision(15);
         for (std::size_t index = 0; index < system.cspok.size(); ++index)
             node_output << csv(system.cspok[index]->Get_nev()) << ','
                         << (solve_age ? result.node_age_s[index] : missing) << ','
                         << (solve_chemical ? result.node_concentration_kgm3[index] : missing)
                         << '\n';
-        link_output << "link_id,node_from,node_to,flow_m3s,travel_time_s,water_age_s,chemical_concentration_kgm3,transfer_factor\n"
+        link_output << "link_id,node_from,node_to,flow_m3s,travel_time_s,water_age_s," << (!trace_node_.empty() ? (control_.empty() ? "origin_fraction" : "source_percentage") : "chemical_concentration_kgm3") << ",transfer_factor\n"
                     << std::setprecision(15);
         for (std::size_t index = 0; index < quality_links.size(); ++index)
             link_output << csv(quality_links[index].id) << ','
@@ -1398,8 +1641,8 @@ public:
                         << (solve_chemical ? result.link_average_concentration_kgm3[index] : missing) << ','
                         << result.link_transfer_factor[index] << '\n';
         summary_output << "property,value\ninput_file," << csv(filename_)
-                       << "\nquality_mode," << (solve_age && solve_chemical ? "BOTH" :
-                           (solve_age ? "AGE" : "CHEMICAL"))
+                       << "\nquality_mode," << (tracer_ ? upper(quality_definition_.id) : (solve_age && solve_chemical ? "BOTH" :
+                           (solve_age ? "AGE" : "CHEMICAL")))
                        << "\nhydraulic_converged,1\nnodes," << system.cspok.size()
                        << "\nlinks," << quality_links.size()
                        << "\nsensitivity," << (compute_sensitivity ? 1 : 0) << '\n';
@@ -1445,6 +1688,100 @@ public:
     }
 
 private:
+    nlohmann::json control_;
+    long long input_duration_s_ = 0;
+    std::vector<double> quality_flows(Staci &system, const std::vector<Agelem *> &links) {
+        std::vector<double> flows;
+        for (auto *link : links) flows.push_back(link->Is_enabled() ? link->Get_Q() : 0.0);
+        if (!tracer_ && !quality_age_ && control_.empty()) return flows;
+        // Closed-valve penalty flow also appears in adjacent dead-end pipes.
+        // Prune zero-demand leaves: continuity requires exactly zero physical
+        // flow there. Reservoir/tank boundaries and consuming nodes are kept.
+        std::map<std::string, std::size_t> index;
+        for (std::size_t i = 0; i < system.cspok.size(); ++i) index[system.cspok[i]->Get_nev()] = i;
+        std::vector<std::vector<std::size_t>> incident(index.size());
+        std::vector<std::size_t> degree(index.size(), 0), from(links.size()), to(links.size());
+        std::vector<bool> boundary(index.size(), false), removed(links.size(), false);
+        for (const auto &r : reservoir_definitions_) boundary.at(index.at(r.id)) = true;
+        for (const auto &t : tank_definitions_) boundary.at(index.at(t.id)) = true;
+        for (std::size_t i = 0; i < links.size(); ++i) {
+            from[i] = index.at(links[i]->Get_Cspe_Nev()); to[i] = index.at(links[i]->Get_Cspv_Nev());
+            if (!links[i]->Is_enabled()) { removed[i] = true; continue; }
+            incident[from[i]].push_back(i); incident[to[i]].push_back(i);
+            ++degree[from[i]]; ++degree[to[i]];
+        }
+        std::vector<std::size_t> pending;
+        const auto leaf = [&](std::size_t n) {
+            return !boundary[n] && degree[n] == 1 && std::abs(system.cspok[n]->Get_dprop("demand")) < 1e-12;
+        };
+        for (std::size_t n = 0; n < degree.size(); ++n) if (leaf(n)) pending.push_back(n);
+        while (!pending.empty()) {
+            const auto n = pending.back(); pending.pop_back();
+            if (!leaf(n)) continue;
+            for (auto e : incident[n]) if (!removed[e]) {
+                removed[e] = true; flows[e] = 0.0;
+                --degree[from[e]]; --degree[to[e]];
+                const auto other = from[e] == n ? to[e] : from[e];
+                if (leaf(other)) pending.push_back(other);
+                break;
+            }
+        }
+        bool suppressed = false;
+        for (std::size_t i = 0; i < flows.size(); ++i)
+            suppressed = suppressed || (flows[i] == 0.0 && std::abs(links[i]->Get_Q()) > 1e-12);
+        if (suppressed && warning_keys_.insert("QUALITY.CLOSED_FLOW").second)
+            diagnostics::warning("QUALITY.CLOSED_FLOW", "Closed-link numerical leakage and zero-demand dead-end continuation flows are excluded from quality transport.");
+        return flows;
+    }
+    void validate_tracer(const std::map<std::string, Csomopont *> &nodes) const {
+        for (const auto &entry : initial_age_s_)
+            if (!nodes.count(entry.first))
+                throw diagnostics::Error("QUALITY.AGE_INITIAL", "Unknown initial-age node: " + entry.first, diagnostics::input_error);
+        if (!tracer_ && control_.empty()) return;
+        if (!trace_node_.empty() && !nodes.count(trace_node_))
+            throw diagnostics::Error("QUALITY.TRACE_NODE", "Unknown trace node: " + trace_node_, diagnostics::input_error);
+        for (const auto &entry : chemical_sources_) {
+            if (!nodes.count(entry.first) || !std::isfinite(entry.second.strength_si) || entry.second.strength_si < 0.0)
+                throw diagnostics::Error("QUALITY.SOURCE", "Invalid quality source at node '" + entry.first + "'.", diagnostics::input_error);
+            if (!entry.second.pattern_id.empty()) {
+                const auto pattern = patterns_.find(entry.second.pattern_id);
+                if (pattern == patterns_.end() || std::any_of(pattern->second.begin(), pattern->second.end(), [](double v){return !std::isfinite(v) || v < 0.0;}))
+                    throw diagnostics::Error("QUALITY.SOURCE_PATTERN", "Invalid quality source pattern at node '" + entry.first + "'.", diagnostics::input_error);
+            }
+        }
+        for (const auto &entry : initial_quality_kgm3_)
+            if (!nodes.count(entry.first) || !std::isfinite(entry.second) || entry.second < 0.0)
+                throw diagnostics::Error("QUALITY.INITIAL", "Invalid initial quality value at node '" + entry.first + "'.", diagnostics::input_error);
+    }
+    void write_quality_metadata(std::ostream &out, const std::string &mode) const {
+        const auto definition = quality_age_ ? quality::Definition::water_age() : quality_definition_;
+        const auto &q = definition.quantities.front();
+        out << nlohmann::json({{"schema", 1}, {"model", definition.id},
+            {"mode", mode}, {"quantity", q.id}, {"unit", q.unit},
+            {"trace_node", trace_node_}, {"tank_steady_policy", quality_age_ ? "frozen_volume_age_balance" : (control_.empty() ? "prescribed_initial_boundary" : "frozen_volume_quality_balance")},
+            {"closed_link_transport", "zero"},
+            {"input_hydraulic_duration_s", input_duration_s_},
+            {"quality_duration_s", mode == "eps" ? duration_s_ : 0},
+            {"hydraulic_extension", control_.empty() ? "none" : "hold_last_state"}}).dump() << '\n';
+    }
+    static void write_quality_frame(std::ostream &out, long long time,
+        const std::vector<std::string> &nodes, const std::vector<std::string> &links,
+        const std::vector<double> &nv, const std::vector<double> &lv,
+        const std::vector<std::string> &status, const std::vector<double> &flows) {
+        nlohmann::json frame = {{"time_s", time}, {"nodes", nlohmann::json::object()}, {"links", nlohmann::json::object()}};
+        for (std::size_t i = 0; i < nodes.size(); ++i)
+            frame["nodes"][nodes[i]] = {{"value", nv.at(i)}, {"status", status.at(i)}};
+        for (std::size_t i = 0; i < links.size(); ++i)
+            frame["links"][links[i]] = {{"value", lv.at(i)}, {"aggregation", "volume_average"},
+                {"transport_flow_m3s", flows.at(i)},
+                {"status", !status.empty() && status.front() == "hydraulic_failure" ? "hydraulic_failure" :
+                    (!std::isfinite(lv.at(i)) ? "unbounded_age" : (std::abs(flows.at(i)) <= 1e-12 ? "no_exchange" : "valid"))}};
+        out << frame.dump() << '\n';
+    }
+    quality::Definition quality_definition_;
+    bool tracer_ = false;
+    std::string trace_node_;
+    std::map<std::string, double> initial_age_s_;
     std::string filename_;
     std::map<std::string, std::vector<Record> > sections_;
     std::map<std::string, std::vector<double> > patterns_;
@@ -1531,8 +1868,14 @@ private:
             else if (key == "QUALITY") {
                 const std::string mode = upper(record.fields[1]);
                 quality_age_ = mode == "AGE";
-                quality_chemical_ = mode != "NONE" && mode != "AGE" && mode != "TRACE";
-                if (quality_chemical_) {
+                quality_chemical_ = mode != "NONE" && mode != "AGE";
+                tracer_ = mode == "TRACER" || mode == "TRACE";
+                if (mode == "TRACE") {
+                    if (record.fields.size() != 3)
+                        throw diagnostics::Error("QUALITY.TRACE_NODE", "QUALITY TRACE requires a node ID.", diagnostics::input_error);
+                    trace_node_ = record.fields[2];
+                }
+                if (quality_chemical_ && mode != "TRACE") {
                     const std::size_t name_index = mode == "CHEMICAL" ? 2 : 1;
                     chemical_name_ = record.fields.size() > name_index
                         ? record.fields[name_index] : "CHEMICAL";
@@ -1650,11 +1993,21 @@ private:
 
     void parse_quality() {
         for (const Record &record : records("QUALITY")) {
-            if (record.fields.size() >= 2)
+            if (!control_.empty() && (quality_age_ || control_.contains("initial_concentration_mg_l"))) continue;
+            if (quality_age_ && !quality_chemical_ && record.fields.size() >= 2) {
+                const double hours = parse_number(record.fields[1], "initial water age");
+                if (!std::isfinite(hours * 3600.0) || hours < 0.0)
+                    throw diagnostics::Error("QUALITY.AGE_INITIAL", "Initial age must be finite and non-negative hours.", diagnostics::input_error);
+                initial_age_s_[record.fields[0]] = hours * 3600.0;
+                continue;
+            }
+            if (trace_node_.empty() && record.fields.size() >= 2)
                 initial_quality_kgm3_[record.fields[0]] = concentration_to_si(
                     parse_number(record.fields[1], "[QUALITY]"));
         }
         for (const Record &record : records("SOURCES")) {
+            if (!control_.empty() && control_.contains("sources")) continue;
+            if (!trace_node_.empty() || (quality_age_ && !quality_chemical_)) continue;
             if (record.fields.size() < 3) {
                 warn("SOURCES", record.fields.empty() ? "" : record.fields[0],
                      record.line_number, "Incomplete chemical source was ignored.");
@@ -1685,6 +2038,7 @@ private:
             chemical_sources_[record.fields[0]] = source;
         }
         for (const Record &record : records("REACTIONS")) {
+            if (!control_.empty()) continue;
             if (record.fields.size() < 3)
                 continue;
             const std::string first = upper(record.fields[0]);
@@ -1706,8 +2060,8 @@ private:
                 pipe_wall_mps_[record.fields[1]] =
                     length_to_metres(value, us_units(flow_units_)) / 86400.0;
         }
-        if (std::abs(bulk_order_ - 1.0) > 1.0e-12 ||
-            std::abs(wall_order_ - 1.0) > 1.0e-12)
+        if (quality_chemical_ && !tracer_ && (std::abs(bulk_order_ - 1.0) > 1.0e-12 ||
+            std::abs(wall_order_ - 1.0) > 1.0e-12))
             warn("REACTIONS", "ORDER", 0,
                  "STACI chemical EPS currently applies first-order bulk and wall reactions.");
     }
@@ -2635,14 +2989,133 @@ private:
 
 } // namespace
 
+int run_quality_control(const std::string &filename) {
+    namespace fs = std::filesystem;
+    using nlohmann::json;
+    const auto fail = [](const std::string &message) {
+        throw diagnostics::Error("QUALITY.CONTROL", message, diagnostics::input_error);
+    };
+    const fs::path control_path = fs::absolute(filename);
+    std::ifstream input(control_path);
+    if (!input) fail("Cannot open quality control: " + control_path.string());
+    json config;
+    try {
+        std::vector<std::set<std::string>> keys;
+        config = json::parse(input, [&](int, json::parse_event_t event, json &value) {
+            if (event == json::parse_event_t::object_start) keys.emplace_back();
+            else if (event == json::parse_event_t::object_end) keys.pop_back();
+            else if (event == json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second)
+                fail("Duplicate JSON key: " + value.get<std::string>());
+            return true;
+        });
+    } catch (const json::exception &error) { fail(std::string("Invalid quality JSON: ") + error.what()); }
+    if (!config.is_object()) fail("Quality control must be a JSON object.");
+    if (!config.contains("schema_version") || !config["schema_version"].is_number_integer() || config["schema_version"] != 3)
+        fail("staci --quality requires schema_version 3. Legacy schema 1/2 files retain their meaning in PSToolboxReactRunner.");
+    const auto text_field = [&](const json &object, const std::string &key) -> std::string {
+        if (!object.contains(key) || !object.at(key).is_string() || object.at(key).get<std::string>().empty())
+            fail("Required nonempty string: " + key);
+        return object.at(key).get<std::string>();
+    };
+    const auto nonnegative = [&](const json &object, const std::string &key) {
+        if (!object.contains(key) || !object.at(key).is_number()) fail("Required non-negative number: " + key);
+        const double value = object.at(key).get<double>();
+        if (!std::isfinite(value) || value < 0.0) fail("Expected finite non-negative value: " + key);
+    };
+    const std::string kind = text_field(config, "case_type");
+    const std::string mode = text_field(config, "mode");
+    if (kind != "tracer" && kind != "water_age" && kind != "chlorine") fail("case_type must be tracer, water_age or chlorine.");
+    if (mode != "steady" && mode != "eps") fail("mode must be steady or eps.");
+    std::set<std::string> allowed{"schema_version", "inp_name", "case_type", "mode", "output_folder"};
+    if (kind == "tracer") { allowed.insert("source_node"); text_field(config, "source_node"); }
+    if (mode == "eps") {
+        allowed.insert("tmax_s"); allowed.insert("dt_s");
+        for (const auto &key : {"tmax_s", "dt_s"}) {
+            nonnegative(config, key);
+            if (!config.at(key).is_number_integer() || config.at(key).get<double>() > 2147483647.0)
+                fail(std::string(key) + " must be whole seconds within 0..2147483647 (STACI hydraulic event resolution).");
+        }
+        if (config.at("dt_s") == 0) fail("dt_s must be positive.");
+    }
+    if (kind == "chlorine") {
+        allowed.insert({"bulk_decay_per_day", "wall_decay_m_per_day", "initial_concentration_mg_l", "sources"});
+        for (const auto &key : {"bulk_decay_per_day", "wall_decay_m_per_day"})
+            if (!config.contains(key) || !config.at(key).is_number() || !std::isfinite(config.at(key).get<double>()))
+                fail(std::string(key) + " must be a finite signed EPANET coefficient (negative=decay, positive=growth).");
+        if (config.contains("initial_concentration_mg_l")) nonnegative(config, "initial_concentration_mg_l");
+        if (config.contains("sources")) {
+            if (!config["sources"].is_array()) fail("sources must be an array.");
+            std::set<std::string> nodes;
+            for (const auto &source : config["sources"]) {
+                if (!source.is_object()) fail("Each source must be an object.");
+                const auto node = text_field(source, "node_id");
+                if (!nodes.insert(node).second) fail("Duplicate source node: " + node);
+                const auto type = text_field(source, "type");
+                if (type != "CONCEN" && type != "MASS" && type != "FLOWPACED" && type != "SETPOINT") fail("Invalid EPANET source type: " + type);
+                if (mode == "steady" && type == "SETPOINT") fail("Conditional SETPOINT requires EPS.");
+                nonnegative(source, "strength");
+                if (source.contains("pattern_id")) text_field(source, "pattern_id");
+                for (auto item = source.begin(); item != source.end(); ++item)
+                    if (item.key() != "node_id" && item.key() != "type" && item.key() != "strength" && item.key() != "pattern_id") fail("Unknown source field: " + item.key());
+            }
+        }
+    }
+    for (auto item = config.begin(); item != config.end(); ++item)
+        if (!allowed.count(item.key())) fail("Unknown or inapplicable field: " + item.key());
+    const auto resolve = [&](const std::string &name) { fs::path path(name); return path.is_absolute() ? path : control_path.parent_path() / path; };
+    const fs::path network = resolve(text_field(config, "inp_name"));
+    const fs::path output = resolve(text_field(config, "output_folder"));
+    if (!fs::is_regular_file(network) || upper(network.extension().string()) != ".INP") fail("inp_name must reference an existing INP file.");
+    const std::string requested = kind == "tracer" ? "trace" : kind == "water_age" ? "age" : "chlorine";
+    // Parse/validate settings before creating output. Original input is never edited.
+    SimulationModel simulation(network.string(), requested, config);
+    fs::create_directories(output);
+    const auto stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    struct Temporary {
+        fs::path path;
+        bool owned = false;
+        ~Temporary() { if (owned) { std::error_code error; fs::remove_all(path, error); } }
+    } temporary{fs::temp_directory_path() / ("staci-quality-" + std::to_string(stamp))};
+    if (!fs::create_directory(temporary.path)) fail("Cannot allocate temporary quality workspace.");
+    temporary.owned = true;
+    const auto copied = temporary.path / "network.inp";
+    fs::copy_file(network, copied);
+    const auto prefix = (output / "result").string();
+    std::vector<std::string> arguments{"staci", mode == "eps" ? "-z" : "-q", copied.string(), "-o", prefix};
+    std::vector<char *> argv;
+    for (auto &arg : arguments) argv.push_back(arg.data());
+    json record = {{"schema_version", 3}, {"control", config}, {"input_file", network.string()},
+                   {"status", "started"}, {"hydraulic_extension", "hold_last_state"}};
+    const auto save = [&]() {
+        std::ofstream out(output / "run.json");
+        if (!out) throw std::runtime_error("Cannot write quality run.json");
+        out << record.dump(2) << '\n';
+    };
+    save();
+    try {
+        Staci system(static_cast<int>(argv.size()), argv.data());
+        system.build_system();
+        if (mode == "eps") simulation.run(system, prefix);
+        else simulation.run_steady_quality(system, prefix, requested, false);
+        record["status"] = "complete"; save();
+    } catch (const diagnostics::Error &error) {
+        record["status"] = error.exit_code == diagnostics::partial_failure ? "partial" : "failed";
+        record["error_code"] = error.code; record["message"] = error.what(); save(); throw;
+    } catch (const std::exception &error) {
+        record["status"] = "failed"; record["message"] = error.what(); save();
+        throw diagnostics::Error("QUALITY.RUN", error.what(), diagnostics::calculation_error);
+    }
+    return 0;
+}
+
 bool solve_epanet_initial_hydraulics(Staci &system, const std::string &filename) {
     SimulationModel model(filename);
     return model.solve_initial(system);
 }
 
 EpanetExtendedSimulation::EpanetExtendedSimulation(
-    const std::string &input_filename, const std::string &output_prefix)
-    : input_filename_(input_filename), output_prefix_(output_prefix) {}
+    const std::string &input_filename, const std::string &output_prefix, const std::string &quality_mode)
+    : input_filename_(input_filename), output_prefix_(output_prefix), quality_mode_(quality_mode) {}
 
 void EpanetExtendedSimulation::run(Staci &system) {
     if (output_prefix_.empty())
@@ -2650,7 +3123,7 @@ void EpanetExtendedSimulation::run(Staci &system) {
     const std::filesystem::path prefix_path(output_prefix_);
     if (!prefix_path.parent_path().empty())
         std::filesystem::create_directories(prefix_path.parent_path());
-    SimulationModel model(input_filename_);
+    SimulationModel model(input_filename_, quality_mode_);
     model.run(system, output_prefix_);
 }
 
@@ -2667,7 +3140,7 @@ void EpanetSteadyQualitySimulation::run(Staci &system) {
     const std::filesystem::path prefix_path(output_prefix_);
     if (!prefix_path.parent_path().empty())
         std::filesystem::create_directories(prefix_path.parent_path());
-    SimulationModel model(input_filename_);
+    SimulationModel model(input_filename_, quality_mode_);
     model.run_steady_quality(system, output_prefix_, quality_mode_,
                              compute_sensitivity_);
 }

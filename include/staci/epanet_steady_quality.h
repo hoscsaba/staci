@@ -13,6 +13,9 @@ struct EpanetSteadyQualityNode {
     double external_inflow_m3s = 0.0;
     double external_concentration_kgm3 = 0.0;
     double mass_source_kgs = 0.0;
+    // Frozen mixed storage volume for the steady age-moment balance [m3].
+    double age_storage_volume_m3 = 0.0;
+    double chemical_storage_loss_m3s = 0.0; // signed: -bulk_rate * frozen tank volume (negative for growth)
 };
 
 struct EpanetSteadyQualityLink {

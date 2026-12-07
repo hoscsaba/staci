@@ -26,6 +26,12 @@ public:
   string_view GetType() const noexcept override { return "EpanetValve"; }
   const char* valve_type() const noexcept;
   bool fixed_status() const noexcept { return fixed_; }
+  // Preserve automatic regulation separately from the current operating state.
+  struct OperatingState { EpanetTcvStatus status; bool fixed, enabled; };
+  OperatingState operating_state() const noexcept { return {state_, fixed_, enabled}; }
+  void restore_operating_state(const OperatingState &saved) noexcept {
+    state_ = saved.status; fixed_ = saved.fixed; enabled = saved.enabled;
+  }
   double setting_si() const noexcept { return setting_; }
   const vector<pair<double,double>>& curve_points() const noexcept { return curve_; }
   const string& curve_id() const noexcept { return curve_id_; }

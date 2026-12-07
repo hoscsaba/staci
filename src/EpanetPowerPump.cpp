@@ -32,6 +32,7 @@ double EpanetPowerPump::safe_mass_flow() const {
 }
 
 double EpanetPowerPump::f(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || operating_speed <= 0.0)) return ClosedLinkResidual(x);
     if (!enabled || operating_speed <= 0.0)
         return mp;
     const double flow = safe_mass_flow();
@@ -39,7 +40,8 @@ double EpanetPowerPump::f(const vector<double> &x) {
     return (x[1] - x[0]) + (x[3] - x[2]) - pump_head;
 }
 
-vector<double> EpanetPowerPump::df(const vector<double> &) {
+vector<double> EpanetPowerPump::df(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || operating_speed <= 0.0)) return ClosedLinkDerivative();
     if (!enabled || operating_speed <= 0.0)
         return vector<double>{0.0, 0.0, 1.0, 0.0};
     const double flow = safe_mass_flow();

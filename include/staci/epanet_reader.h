@@ -23,7 +23,7 @@ public:
     explicit EpanetReader(const std::string &filename, bool extended_period = false);
 
     // Reject unsupported hydraulic features rather than solving a changed topology.
-    void validate_hydraulic_compatibility() const;
+    void validate_hydraulic_compatibility(bool require_supply = true) const;
 
     void load_system(std::vector<std::unique_ptr<Csomopont> > &nodes,
                      std::vector<std::unique_ptr<Agelem> > &edges);

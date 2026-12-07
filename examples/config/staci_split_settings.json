@@ -9,5 +9,7 @@
   "popsize": 4,
   "ngen": 2,
   "pmut": 0.25,
-  "pcross": 0.8
+  "pcross": 0.8,
+  "cut_mode": "any_link",
+  "balance_type": "degree"
 }

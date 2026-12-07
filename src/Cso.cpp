@@ -74,6 +74,7 @@ string Cso::Info() {
 
 //--------------------------------------------------------------
 double Cso::f(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || CheckValveClosed(x))) return ClosedLinkResidual(x);
   if (!enabled || CheckValveClosed(x))
     return mp;
   double ere, tag1;
@@ -96,6 +97,7 @@ double Cso::f(const vector<double> &x) {
 
 //--------------------------------------------------------------
 vector<double> Cso::df(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || CheckValveClosed(x))) return ClosedLinkDerivative();
   if (!enabled || CheckValveClosed(x))
     return vector<double>{0.0, 0.0, 1.0, 0.0};
   // double pe=x[0]*ro*g;
@@ -291,6 +293,9 @@ double Cso::Get_dprop(const string &mit) {
 
 //--------------------------------------------------------------
 double Cso::Get_dfdmu(const string &mit) {
+  // Closed-pipe flow equations, including regularization, do not depend on
+  // diameter/roughness. Calibration must differentiate the equation solved.
+  if (!enabled && (mit == "diameter" || mit == "friction_coeff")) return 0.0;
   double out = 0.0;
   if (mit == "diameter") {
     // Differentiate the actual selected pipe law.  The former D^-5 formula

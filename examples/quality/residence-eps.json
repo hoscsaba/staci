@@ -1,0 +1,9 @@
+{
+  "schema_version": 3,
+  "inp_name": "network.inp",
+  "case_type": "water_age",
+  "mode": "eps",
+  "tmax_s": 7200,
+  "dt_s": 60,
+  "output_folder": "results/residence-eps"
+}

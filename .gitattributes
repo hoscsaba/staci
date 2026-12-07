@@ -5,3 +5,6 @@ doc/model_sources/*.inp -text
 # Calibration examples reproduce hashed source bytes and generated INP snapshots.
 examples/calibration/*.inp -text
 examples/calibration/anytown/*.inp -text
+
+# Original S24_V3 regression is checked byte-for-byte, including CRLF.
+tests/regressions/s24_v3/S24_V3.inp -text

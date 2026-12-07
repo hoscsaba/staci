@@ -1,0 +1,10 @@
+{
+  "schema_version": 3,
+  "inp_name": "network.inp",
+  "case_type": "tracer",
+  "mode": "eps",
+  "source_node": "R1",
+  "tmax_s": 7200,
+  "dt_s": 60,
+  "output_folder": "results/tracer-eps"
+}

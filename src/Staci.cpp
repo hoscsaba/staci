@@ -74,7 +74,8 @@ Staci::Staci(int argc, char *argv[]) {
   SetInitialParameters();
 }
 
-Staci::Staci(string spr_filename, bool quiet) {
+Staci::Staci(string spr_filename, bool quiet, LoadPurpose purpose)
+    : load_purpose_(purpose) {
   van_ini = false;
   mode = 0;
   quiet_mode = quiet;
@@ -123,7 +124,8 @@ void Staci::SetInitialParameters() {
       if (has_inp_extension(def_file)) std::remove((def_file + ".hydraulics.json").c_str());
     }
     data_io datta_io(def_file.c_str(), mode == 9 || mode == 10);
-    if (mode == 0 || mode == 6) datta_io.validate_hydraulic_compatibility();
+    if (mode == 0 || mode == 6)
+      datta_io.validate_hydraulic_compatibility(load_purpose_ == LoadPurpose::Hydraulics);
     datta_io.load_system(owned_cspok, owned_agelemek);
     rebuild_network_views();
     if (const EpanetDocument *document = datta_io.get_epanet_document()) {
@@ -307,10 +309,11 @@ void Staci::get_command_line_options(int argc, char *argv[]) {
   opt->addUsage(
     "\t\t -z  (--epanet-eps) <network>.inp -o <result-prefix>");
   opt->addUsage(" ");
+  opt->addUsage("\t JSON quality control: --quality <control.json> (schema_version 3)");
   opt->addUsage("\t steady water quality for constant hydraulics (SI output):");
   opt->addUsage(
     "\t\t -q  (--steady-quality) <network>.inp -o <result-prefix> "
-    "[--quality-mode age|chemical|both]");
+    "[--quality-mode tracer|trace|age|chemical|both]");
   opt->addUsage(
     "\t\t     [--quality-sensitivity -e <ID> -p diameter|friction_coeff|demand]");
 
@@ -504,6 +507,9 @@ void Staci::get_command_line_options(int argc, char *argv[]) {
         def_file = opt->getValue("epanet-eps");
       else
         def_file = opt->getValue("epanet_eps");
+      const char *quality = opt->getValue("quality-mode");
+      if (!quality) quality = opt->getValue("quality_mode");
+      steady_quality_mode = quality ? quality : "";
     }
 
     // Asymptotic water quality for one fixed hydraulic state
@@ -1347,6 +1353,68 @@ void Staci::build_vectors_frozen_Jacobian(Vec_DP &x, Vec_DP &f) {
 
 //--------------------------------------------------------------
 bool Staci::solve_system() {
+  if (load_purpose_ == LoadPurpose::Topology)
+    throw diagnostics::Error("HYDRAULICS.TOPOLOGY_ONLY",
+        "A topology-only model cannot be used for a hydraulic solve; reload with hydraulic validation.");
+  // Find components using the current open links before each solve. Only
+  // closed boundaries incident to an unsupplied component need regularization.
+  vector<vector<int>> open_adj(cspok.size());
+  vector<bool> source(cspok.size(), false), closed(agelemek.size(), false);
+  for (size_t i = 0; i < agelemek.size(); ++i) {
+    auto *edge = agelemek[i];
+    edge->SetClosedLinkRegularization(false);
+    int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
+    if (edge->Get_Csp_db() == 1) {
+      if (a >= 0 && (edge->GetType() == "KonstNyomas" || edge->GetType() == "Vegakna")) source[a] = true;
+      continue;
+    }
+    closed[i] = !edge->Is_enabled();
+    if (auto *pump = dynamic_cast<EpanetPumpConfigurable *>(edge))
+      closed[i] = closed[i] || pump->GetOperatingSpeed() <= 0;
+    if (!closed[i] && a >= 0 && b >= 0) {
+      open_adj[a].push_back(b); open_adj[b].push_back(a);
+    }
+  }
+  vector<int> component(cspok.size(), -1);
+  vector<bool> supplied;
+  vector<vector<int>> members;
+  for (size_t node = 0; node < cspok.size(); ++node) {
+    if (component[node] >= 0) continue;
+    int id = members.size();
+    vector<int> todo{static_cast<int>(node)}; component[node] = id;
+    bool has_source = false;
+    for (size_t j = 0; j < todo.size(); ++j) {
+      int current = todo[j]; has_source = has_source || source[current];
+      for (int next : open_adj[current]) if (component[next] < 0) {
+        component[next] = id; todo.push_back(next);
+      }
+    }
+    members.push_back(todo); supplied.push_back(has_source);
+  }
+  vector<vector<string>> regularized_boundaries(members.size());
+  for (size_t i = 0; i < agelemek.size(); ++i) {
+    auto *edge = agelemek[i];
+    if (!closed[i] || edge->Get_Csp_db() != 2) continue;
+    int a = component[edge->Get_Cspe_Index()], b = component[edge->Get_Cspv_Index()];
+    if (a == b || (supplied[a] && supplied[b])) continue;
+    if (!(dynamic_cast<Cso *>(edge) || dynamic_cast<JelleggorbesFojtas *>(edge) ||
+          dynamic_cast<EpanetPumpConfigurable *>(edge))) continue;
+    edge->SetClosedLinkRegularization(true);
+    if (!supplied[a]) regularized_boundaries[a].push_back(edge->Get_nev());
+    if (!supplied[b]) regularized_boundaries[b].push_back(edge->Get_nev());
+  }
+  for (size_t id = 0; id < members.size(); ++id) {
+    if (supplied[id] || regularized_boundaries[id].empty()) continue;
+    ostringstream msg;
+    msg << "Network '" << def_file << "': component containing node '"
+        << cspok[members[id][0]]->Get_nev() << "' (" << members[id].size()
+        << " nodes) has no open path to a reference head. Closed boundary links:";
+    for (const auto &name : regularized_boundaries[id]) msg << " '" << name << "'";
+    msg << ". Applying EPANET-style high-resistance regularization. Returned heads in this component "
+           "are numerical reference values, not physically determined isolated pressures; "
+           "any flow through these closed links is artificial and does not establish water supply.";
+    diagnostics::warning("HYDRAULICS.ISOLATED_COMPONENT", msg.str());
+  }
   const int N = cspok.size() + agelemek.size();
   Vec_DP x(N), f(N);
   int iter = 0;
@@ -1570,7 +1638,9 @@ bool Staci::solve_system() {
   for (auto *edge : agelemek) {
     if (auto *valve = dynamic_cast<EpanetValve *>(edge)) {
       const std::string violation = valve->operating_violation();
-      if (!violation.empty()) {
+      if (!violation.empty() && valve->HasClosedLinkRegularization() && !valve->Is_enabled()) {
+        diagnostics::warning("HYDRAULICS.REGULARIZED_CLOSED_FLOW", "Network '" + def_file + "': " + violation);
+      } else if (!violation.empty()) {
         diagnostics::error("HYDRAULICS.VALVE_CONSTRAINT", "Network '" + def_file + "': " + violation);
         valve_constraint_failed = true;
         konv_ok = false;
@@ -1623,6 +1693,12 @@ bool Staci::solve_system() {
   }
 
   if (konv_ok) {
+    for (auto *node : cspok) if (node->Get_fogy() > 0 && node->Get_p() < 0) {
+      diagnostics::warning("HYDRAULICS.NEGATIVE_PRESSURE", "Network '" + def_file +
+          "': negative pressure at demand node '" + node->Get_nev() +
+          "'. Numerical convergence does not establish feasible demand delivery.");
+      break;
+    }
     for (Agelem *edge : agelemek)
       if (auto *distributed = dynamic_cast<DistributedResults *>(edge))
         distributed->build_res();

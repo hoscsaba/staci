@@ -62,6 +62,7 @@ protected:
     /// custom data
     double user1, user2;
     bool enabled;
+    bool closed_link_regularization = false;
 
 
 public:
@@ -174,6 +175,15 @@ public:
     virtual string_view GetType() const noexcept = 0;
     void Set_enabled(bool value) { enabled = value; }
     virtual bool Is_enabled() const { return enabled; }
+    void SetClosedLinkRegularization(bool value) { closed_link_regularization = value; }
+    bool HasClosedLinkRegularization() const { return closed_link_regularization; }
+    // EPANET CBIG=1e8 ft/(ft^3/s), converted to m/(kg/s).
+    double ClosedLinkResistance() const { return 1.e8 * 0.3048 / (0.028316846592 * ro); }
+    double ClosedLinkResidual(const vector<double> &x) const {
+        return x[1] + x[3] - x[0] - x[2] + ClosedLinkResistance() * mp;
+    }
+    vector<double> ClosedLinkDerivative() const { return {-1.0, 1.0, ClosedLinkResistance(), 0.0}; }
+
     /// Matlab-szeru linearis interpolacio
     vector<double> interp(const vector<double> &x, const vector<double> &y,
                           const vector<double> &xg);

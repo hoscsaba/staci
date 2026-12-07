@@ -43,6 +43,9 @@ struct EpsOutputMetadata {
     bool water_age_enabled;
     bool chemical_enabled;
     std::string chemical_name;
+    std::string quality_model = "chemical";
+    std::string quality_quantity = "concentration";
+    std::string quality_unit = "kg/m3";
 };
 
 struct EpsResultFrame {

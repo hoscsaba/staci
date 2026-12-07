@@ -40,7 +40,7 @@ def main():
         ('emitter_exponent', BASE.replace('[END]', 'EMITTER EXPONENT 0\n[END]'), ('[OPTIONS]', 'exponent', 'positive')),
         ('pda_range', BASE.replace('[END]', 'DEMAND MODEL PDA\nMINIMUM PRESSURE 20\nREQUIRED PRESSURE 10\n[END]'), ('[OPTIONS]', 'Required pressure', 'minimum pressure')),
         ('unknown_section', BASE.replace('[END]', '[FOO]\nJ1 0.2\n[END]'), ('[FOO]', 'Unknown EPANET section')),
-        ('disconnected', BASE.replace('120 0 OPEN', '120 0 CLOSED'), ('[TOPOLOGY]', "'J1'", 'no reservoir or tank')),
+        ('disconnected', BASE.replace('P1 R1 J1 100 150 120 0 OPEN', ''), ('[TOPOLOGY]', "'J1'", 'no reservoir or tank')),
         ('missing_curve', BASE.replace('[OPTIONS]', '[PUMPS]\nPU1 R1 J1 HEAD ABSENT\n[OPTIONS]'), ('[PUMPS]', "'PU1'", "'ABSENT'", 'not found')),
     ]
     cases += [
@@ -120,7 +120,11 @@ HEADLOSS H-W
         process = subprocess.run([str(binary), '-s', str(path)], cwd=work,
                                  capture_output=True, text=True, timeout=15)
         text = process.stdout + process.stderr
-        assert process.returncode == 1, text
+        # EPANET-style regularization now returns a numerical result with supply warnings.
+        assert process.returncode == 0, text
+        assert 'HYDRAULICS.ISOLATED_COMPONENT' in text and 'HYDRAULICS.NEGATIVE_PRESSURE' in text
+        solved = json.loads(Path(str(path) + '.hydraulics.json').read_text())
+        assert solved['converged'] and solved['nodes']['J1']['pressure_m'] < 0
         assert 'EPANET.NO_AVAILABLE_SUPPLY' in text and 'zero-speed pumps' in text, text
         assert 'minimum level' in text and '2 nodes with positive demand' in text, text
         assert 'Initial guesses or relaxation cannot replace the missing supply' in text, text

@@ -28,6 +28,7 @@ struct EpanetChemicalNode {
     bool fixed_external_concentration = false;
     double tank_volume_m3 = -1.0; // negative means a junction/reservoir
     double tank_reaction_per_s = 0.0;
+    bool trace_origin = false;
 };
 
 struct EpanetChemicalLink {
@@ -58,7 +59,8 @@ class EpanetChemicalModel {
 public:
     EpanetChemicalModel(std::vector<EpanetChemicalNode> nodes,
                         std::vector<EpanetChemicalLink> links,
-                        double quality_timestep_s, double concentration_tolerance = 1.0e-12);
+                        double quality_timestep_s, double concentration_tolerance = 1.0e-12,
+                        bool conservative_transport = false, bool age_tracking = false, bool exact_first_order = false);
     // External flows are signed: positive supply, negative consumption.
     void advance(double duration_s,
                  const std::vector<double> &link_flows_m3s,
@@ -76,6 +78,9 @@ private:
     std::vector<EpanetChemicalLink> links_;
     std::vector<std::deque<Segment> > segments_;
     std::vector<double> node_concentration_kgm3_;
+    bool conservative_transport_;
+    bool age_tracking_;
+    bool exact_first_order_;
     double concentration_tolerance_;
     double quality_timestep_s_;
 

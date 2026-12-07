@@ -158,6 +158,8 @@ string JelleggorbesFojtas::Info() {
 
 //--------------------------------------------------------------
 double JelleggorbesFojtas::f(const vector<double> &x) {
+    if (closed_link_regularization && (epanet_tcv && !enabled)) return ClosedLinkResidual(x);
+    if (epanet_tcv && !enabled) return mp;
     double ere;
     double pe = x[0] * ro * g;
     double pv = x[1] * ro * g;
@@ -183,6 +185,8 @@ double JelleggorbesFojtas::f(const vector<double> &x) {
 
 //--------------------------------------------------------------
 vector<double> JelleggorbesFojtas::df(const vector<double> &x) {
+    if (closed_link_regularization && (epanet_tcv && !enabled)) return ClosedLinkDerivative();
+    if (epanet_tcv && !enabled) return {0.0, 0.0, 1.0, 0.0};
     vector<double> ere;
 
  double loss_coeff = veszt;

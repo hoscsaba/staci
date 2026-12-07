@@ -1,4 +1,5 @@
 #include "epanet_water_age.h"
+#include "quality_reactions.h"
 
 #include <algorithm>
 #include <cmath>
@@ -179,9 +180,10 @@ std::vector<double> EpanetWaterAgeModel::link_average_age_s(
 EpanetChemicalModel::EpanetChemicalModel(
     std::vector<EpanetChemicalNode> nodes,
     std::vector<EpanetChemicalLink> links,
-    double quality_timestep_s, double concentration_tolerance)
+    double quality_timestep_s, double concentration_tolerance, bool conservative_transport, bool age_tracking, bool exact_first_order)
     : nodes_(std::move(nodes)), links_(std::move(links)),
       segments_(links_.size()), node_concentration_kgm3_(nodes_.size(), 0.0),
+      conservative_transport_(conservative_transport), age_tracking_(age_tracking), exact_first_order_(exact_first_order),
       concentration_tolerance_(concentration_tolerance),
       quality_timestep_s_(quality_timestep_s) {
     if (!(quality_timestep_s_ > 0.0) || !std::isfinite(quality_timestep_s_))
@@ -190,7 +192,7 @@ EpanetChemicalModel::EpanetChemicalModel(
         const double value = nodes_[index].initial_concentration_kgm3;
         if (value < 0.0 || !std::isfinite(value))
             throw std::invalid_argument("Initial chemical concentration must be finite and non-negative.");
-        node_concentration_kgm3_[index] = value;
+        node_concentration_kgm3_[index] = nodes_[index].trace_origin ? 1.0 : value;
     }
     for (std::size_t index = 0; index < links_.size(); ++index) {
         const EpanetChemicalLink &link = links_[index];
@@ -216,9 +218,20 @@ void EpanetChemicalModel::advance(
     if (link_flows_m3s.size() != links_.size() ||
         external_inflows_m3s.size() != nodes_.size() || sources.size() != nodes_.size())
         throw std::invalid_argument("Chemical transport vectors do not match the network index.");
+    if (age_tracking_ && duration_s == 0.0) return;
+    if (conservative_transport_ && duration_s == 0.0) {
+        mix_nodes(link_flows_m3s, external_inflows_m3s, sources);
+        return;
+    }
     double remaining = duration_s;
     while (remaining > 1.0e-9) {
         double dt = std::min(remaining, quality_timestep_s_);
+        // Do not withdraw more than a pipe's stored volume in one tracer step.
+        // This also makes directed cycles independent of traversal order.
+        if (conservative_transport_)
+            for (std::size_t i = 0; i < links_.size(); ++i)
+                if (links_[i].volume_m3 > kVolumeEpsilon && std::abs(link_flows_m3s[i]) > kFlowEpsilon)
+                    dt = std::min(dt, links_[i].volume_m3 / std::abs(link_flows_m3s[i]));
         if (!(dt > 0.0) || !std::isfinite(dt))
             throw std::runtime_error("Chemical transport selected an invalid timestep.");
         step(dt, link_flows_m3s, external_inflows_m3s, sources);
@@ -230,6 +243,14 @@ void EpanetChemicalModel::step(
     double dt_s, const std::vector<double> &link_flows_m3s,
     const std::vector<double> &external_inflows_m3s,
     const std::vector<EpanetChemicalSource> &sources) {
+    // Strang split of uniform ageing and advection: each parcel ages at
+    // one second per second, independently of flow or chemical kinetics.
+    if (age_tracking_) {
+        for (auto &pipe : segments_) for (auto &segment : pipe)
+            segment.concentration_kgm3 += 0.5 * dt_s;
+        for (std::size_t n = 0; n < nodes_.size(); ++n)
+            if (!nodes_[n].fixed_external_concentration) node_concentration_kgm3_[n] += dt_s;
+    }
     const bool reactive = std::any_of(links_.begin(), links_.end(), [](const auto &link) {
         return link.reaction_coefficient_per_s != 0.0 || link.wall_mps != 0.0;
     }) || std::any_of(nodes_.begin(), nodes_.end(), [](const auto &node) {
@@ -238,25 +259,11 @@ void EpanetChemicalModel::step(
     for (std::size_t index = 0; index < segments_.size(); ++index) {
         const auto &link = links_[index];
         double rate = link.reaction_coefficient_per_s;
-        if (link.diameter_m > 0.0 && link.wall_mps != 0.0) {
-            double wall = link.wall_mps;
-            if (link.diffusivity_m2s > 0.0) {
-                const double re = 4.0 * std::abs(link_flows_m3s[index]) /
-                    (3.14159265358979323846 * link.diameter_m * link.viscosity_m2s);
-                const double sc = link.viscosity_m2s / link.diffusivity_m2s;
-                double sh = 2.0;
-                if (re >= 2300.0) sh = 0.0149 * std::pow(re, 0.88) * std::pow(sc, 0.333);
-                else if (re >= 1.0) {
-                    const double y = link.diameter_m / link.length_m * re * sc;
-                    sh = 3.65 + 0.0668 * y / (1.0 + 0.04 * std::pow(y, 0.667));
-                }
-                const double kf = sh * link.diffusivity_m2s / link.diameter_m;
-                wall *= kf / (kf + std::abs(wall));
-            }
-            rate += 4.0 * wall / link.diameter_m;
-        }
+        rate += quality::wall_rate(link.wall_mps, link.diameter_m, link.length_m,
+            link_flows_m3s[index], link.viscosity_m2s, link.diffusivity_m2s);
         // EPANET's quality step uses an explicit reaction increment.
-        const double multiplier = std::max(0.0, 1.0 + rate * dt_s);
+        const double multiplier = exact_first_order_ ? std::exp(0.5 * rate * dt_s)
+            : std::max(0.0, 1.0 + rate * dt_s);
         for (Segment &segment : segments_[index])
             segment.concentration_kgm3 = std::max(
                 0.0, segment.concentration_kgm3 * multiplier);
@@ -342,8 +349,9 @@ void EpanetChemicalModel::step(
 
     for (std::size_t node : order) {
         if (nodes_[node].tank_volume_m3 >= 0.0)
-            node_concentration_kgm3_[node] *= std::max(
-                0.0, 1.0 + nodes_[node].tank_reaction_per_s * dt_s);
+            node_concentration_kgm3_[node] *= exact_first_order_
+                ? std::exp(nodes_[node].tank_reaction_per_s * dt_s)
+                : std::max(0.0, 1.0 + nodes_[node].tank_reaction_per_s * dt_s);
         double inflow_volume = 0.0;
         double inflow_mass = 0.0;
         for (std::size_t link_index : incoming[node]) {
@@ -400,8 +408,9 @@ void EpanetChemicalModel::step(
                     source.strength_si * dt_s / outflow_volume;
             else if (nodes_[node].fixed_external_concentration &&
                      source.type == EpanetChemicalSourceType::Setpoint)
-                node_concentration_kgm3_[node] = std::max(
-                    source.strength_si - node_concentration_kgm3_[node], 0.0);
+                node_concentration_kgm3_[node] = conservative_transport_
+                    ? std::max(source.strength_si, node_concentration_kgm3_[node])
+                    : std::max(source.strength_si - node_concentration_kgm3_[node], 0.0);
             else if (nodes_[node].fixed_external_concentration &&
                      source.type == EpanetChemicalSourceType::FlowPaced)
                 node_concentration_kgm3_[node] = source.strength_si;
@@ -417,13 +426,32 @@ void EpanetChemicalModel::step(
             else if (source.type == EpanetChemicalSourceType::FlowPaced)
                 node_concentration_kgm3_[node] += source.strength_si;
         }
-        node_concentration_kgm3_[node] = std::max(0.0, node_concentration_kgm3_[node]);
+        node_concentration_kgm3_[node] = nodes_[node].trace_origin ? 1.0 : std::max(0.0, node_concentration_kgm3_[node]);
         for (std::size_t link_index : outgoing[node]) {
             const double flow = link_flows_m3s[link_index];
             add_inflow(link_index, flow, std::abs(flow) * dt_s,
                        node_concentration_kgm3_[node]);
         }
     }
+    if (exact_first_order_)
+        for (std::size_t e = 0; e < links_.size(); ++e) {
+            const auto &link = links_[e];
+            const double rate = link.reaction_coefficient_per_s + quality::wall_rate(
+                link.wall_mps, link.diameter_m, link.length_m, link_flows_m3s[e],
+                link.viscosity_m2s, link.diffusivity_m2s);
+            for (auto &segment : segments_[e]) segment.concentration_kgm3 *= std::exp(0.5 * rate * dt_s);
+        }
+    if (exact_first_order_) {
+        for (const auto &pipe : segments_) for (const auto &segment : pipe)
+            if (!std::isfinite(segment.concentration_kgm3))
+                throw std::runtime_error("First-order quality growth exceeded finite concentration range.");
+        for (double value : node_concentration_kgm3_)
+            if (!std::isfinite(value))
+                throw std::runtime_error("First-order quality growth exceeded finite concentration range.");
+    }
+    if (age_tracking_)
+        for (auto &pipe : segments_) for (auto &segment : pipe)
+            segment.concentration_kgm3 += 0.5 * dt_s;
 }
 
 void EpanetChemicalModel::mix_nodes(
@@ -464,20 +492,36 @@ void EpanetChemicalModel::mix_nodes(
         double maximum_change = 0.0;
         for (std::size_t index = 0; index < nodes_.size(); ++index) {
             const EpanetChemicalSource &source = sources[index];
-            if (nodes_[index].fixed_external_concentration) {
+            if (nodes_[index].trace_origin) {
+                next[index] = 1.0;
+            } else if (nodes_[index].fixed_external_concentration) {
                 next[index] = nodes_[index].initial_concentration_kgm3;
+                if (source.type == EpanetChemicalSourceType::Concentration || source.type == EpanetChemicalSourceType::FlowPaced)
+                    next[index] = source.strength_si;
+                else if (source.type == EpanetChemicalSourceType::Setpoint)
+                    next[index] = std::max(next[index], source.strength_si);
+                else if (source.type == EpanetChemicalSourceType::Mass) {
+                    double outflow = std::max(0.0, -external_inflows_m3s[index]);
+                    for (std::size_t e = 0; e < links_.size(); ++e) {
+                        if (links_[e].from_node == index) outflow += std::max(0.0, link_flows_m3s[e]);
+                        if (links_[e].to_node == index) outflow += std::max(0.0, -link_flows_m3s[e]);
+                    }
+                    if (outflow > kFlowEpsilon) next[index] = source.strength_si / outflow;
+                }
+            } else if (nodes_[index].tank_volume_m3 >= 0.0) {
+                next[index] = node_concentration_kgm3_[index];
             } else {
                 const double external = std::max(0.0, external_inflows_m3s[index]);
                 if (source.type == EpanetChemicalSourceType::Concentration && external > 0.0) {
                     mass[index] += external * source.strength_si;
-                    inflow[index] += external;
                 } else if (source.type == EpanetChemicalSourceType::Mass) {
                     mass[index] += source.strength_si;
                 }
+                inflow[index] += external;
                 if (inflow[index] > kFlowEpsilon)
                     next[index] = mass[index] / inflow[index];
                 if (source.type == EpanetChemicalSourceType::Setpoint)
-                    next[index] = source.strength_si;
+                    next[index] = std::max(next[index], source.strength_si);
                 else if (source.type == EpanetChemicalSourceType::FlowPaced)
                     next[index] += source.strength_si;
             }

@@ -183,7 +183,9 @@ EpanetSteadyQualityModel::EpanetSteadyQualityModel(
             node.external_inflow_m3s < 0.0 ||
             !std::isfinite(node.external_concentration_kgm3) ||
             node.external_concentration_kgm3 < 0.0 ||
-            !std::isfinite(node.mass_source_kgs))
+            !std::isfinite(node.mass_source_kgs) ||
+            !std::isfinite(node.age_storage_volume_m3) || node.age_storage_volume_m3 < 0.0 ||
+            !std::isfinite(node.chemical_storage_loss_m3s))
             throw std::invalid_argument("Steady-quality node data must be finite and non-negative where applicable.");
     }
     for (const EpanetSteadyQualityLink &link : links_) {
@@ -278,7 +280,7 @@ EpanetSteadyQualityResult EpanetSteadyQualityModel::solve(
                 continue;
             }
             double total = nodes_[node].external_inflow_m3s;
-            rhs[node] += nodes_[node].external_inflow_m3s * 0.0;
+            rhs[node] += nodes_[node].age_storage_volume_m3;
             for (std::size_t directed_index : incoming[node]) {
                 const DirectedLink &item = directed[directed_index];
                 total += item.flow;
@@ -345,12 +347,16 @@ EpanetSteadyQualityResult EpanetSteadyQualityModel::solve(
                 matrix[node][static_cast<int>(item.upstream)] -=
                     item.flow * item.transfer;
             }
+            total += nodes_[node].chemical_storage_loss_m3s;
             if (total <= kFlowEpsilon)
-                throw std::runtime_error("Steady chemical quality has an unfixed node without inflow: " + nodes_[node].id);
+                throw std::runtime_error("No stable steady chemical balance: inflow minus tank growth must be positive at node " + nodes_[node].id);
             matrix[node][static_cast<int>(node)] += total;
         }
         SparseFactorization factorization(matrix);
         result.node_concentration_kgm3 = factorization.solve(rhs);
+        for (double value : result.node_concentration_kgm3)
+            if (!std::isfinite(value) || value < -1e-12)
+                throw std::runtime_error("Steady chemical solution is non-finite or negative; growth may prevent a physical steady state.");
         result.link_average_concentration_kgm3.assign(links_.size(), 0.0);
         for (const DirectedLink &item : directed) {
             const double x = links_[item.original].reaction_coefficient_per_s *

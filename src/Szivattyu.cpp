@@ -120,6 +120,7 @@ and elevations in positions 0 through 3.
 }
 
 double Szivattyu::f(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || operating_speed <= 0.0 || reverse_closed(x))) return ClosedLinkResidual(x);
     hydraulic_closed_=reverse_closed(x);
     if (!enabled || operating_speed <= 0.0 || reverse_closed(x))
         return mp;
@@ -192,6 +193,7 @@ double Szivattyu::BasePumpCharCurve(double qq) {
 
 //--------------------------------------------------------------
 vector<double> Szivattyu::df(const vector<double> &x) {
+    if (closed_link_regularization && (!enabled || operating_speed <= 0.0 || reverse_closed(x))) return ClosedLinkDerivative();
     vector<double> ere;
     if (!enabled || operating_speed <= 0.0 || reverse_closed(x)) {
         ere.push_back(0.0);

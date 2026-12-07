@@ -260,12 +260,14 @@ def discover_networks(tests_dir: Path) -> Tuple[List[Path], List[Path]]:
         if path.is_file() and path.suffix.lower() == ".spr"
         and generated_root not in path.resolve().parents
         and tests_dir / "public_networks" not in path.resolve().parents
+        and tests_dir / "regressions" / "s24_v3" not in path.resolve().parents
     )
     inp_files = sorted(
         path for path in tests_dir.rglob("*")
         if path.is_file() and path.suffix.lower() == ".inp"
         and generated_root not in path.resolve().parents
         and tests_dir / "public_networks" not in path.resolve().parents
+        and tests_dir / "regressions" / "s24_v3" not in path.resolve().parents
     )
     if not spr_files and not inp_files:
         raise TestFailure(f"No .spr or .inp files were found under {tests_dir}")

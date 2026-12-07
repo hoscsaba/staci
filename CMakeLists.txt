@@ -350,6 +350,14 @@ if(BUILD_TESTING)
             LABELS "example;cpp;epanet;eps;reference"
             TIMEOUT 120)
     endif()
+    add_executable(staci_age_transport_test "${PROJECT_SOURCE_DIR}/tests/test_age_transport.cpp")
+    target_link_libraries(staci_age_transport_test PRIVATE staci_core)
+    add_test(NAME age_transport COMMAND $<TARGET_FILE:staci_age_transport_test>)
+    set_tests_properties(age_transport PROPERTIES LABELS "quality;water_age;unit;release")
+    add_executable(staci_tracer_transport_test "${PROJECT_SOURCE_DIR}/tests/test_tracer_transport.cpp")
+    target_link_libraries(staci_tracer_transport_test PRIVATE staci_core)
+    add_test(NAME tracer_transport COMMAND $<TARGET_FILE:staci_tracer_transport_test>)
+    set_tests_properties(tracer_transport PROPERTIES LABELS "quality;tracer;unit;release")
     add_executable(staci_epanet_water_age_test
         "${PROJECT_SOURCE_DIR}/tests/test_epanet_water_age.cpp"
         "${PROJECT_SOURCE_DIR}/src/epanet_water_age.cpp"
@@ -1070,6 +1078,11 @@ if(BUILD_TESTING)
                 --example "${PROJECT_SOURCE_DIR}/examples/calibration/anytown")
         set_tests_properties(calibration_anytown_example PROPERTIES
             LABELS "calibration;example;integration" TIMEOUT 180)
+        add_test(NAME split_topology_only
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_split_topology.py"
+                --split $<TARGET_FILE:staci_split> --staci $<TARGET_FILE:staci>)
+        set_tests_properties(split_topology_only PROPERTIES
+            LABELS "split;topology;integration" TIMEOUT 120)
         add_test(NAME solver_options
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_solver_options.py"
                 --staci $<TARGET_FILE:staci> --split $<TARGET_FILE:staci_split>
@@ -1181,6 +1194,63 @@ if(BUILD_TESTING)
     add_test(NAME flushing_worked_example
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_flushing_example.py"
                 $<TARGET_FILE:staci_flush> "${PROJECT_SOURCE_DIR}/examples/flushing")
+    add_test(NAME isolated_hydraulics
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_isolated_hydraulics.py"
+                --binary $<TARGET_FILE:staci>)
+    set_tests_properties(isolated_hydraulics PROPERTIES LABELS "release;regression;hydraulics" TIMEOUT 180)
+    add_test(NAME quality_control
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_control.py" --binary $<TARGET_FILE:staci>)
+    add_test(NAME s24_v3_quality_control
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_control.py"
+                --binary $<TARGET_FILE:staci> --s24 "${PROJECT_SOURCE_DIR}/tests/regressions/s24_v3/S24_V3.inp")
+    set_tests_properties(quality_control s24_v3_quality_control PROPERTIES LABELS "quality;json;release;regression" TIMEOUT 400)
+    add_test(NAME age_modes
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_age_modes.py" --binary $<TARGET_FILE:staci>)
+    add_test(NAME s24_v3_age
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_age_modes.py"
+                --binary $<TARGET_FILE:staci> --s24 "${PROJECT_SOURCE_DIR}/tests/regressions/s24_v3/S24_V3.inp")
+    set_tests_properties(age_modes s24_v3_age PROPERTIES LABELS "quality;water_age;release;regression" TIMEOUT 400)
+    add_test(NAME tracer_modes
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_tracer_modes.py"
+                --binary $<TARGET_FILE:staci>)
+    add_test(NAME s24_v3_tracer
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_tracer_modes.py"
+                --binary $<TARGET_FILE:staci> --s24 "${PROJECT_SOURCE_DIR}/tests/regressions/s24_v3/S24_V3.inp")
+    set_tests_properties(tracer_modes s24_v3_tracer PROPERTIES LABELS "quality;tracer;release;regression" TIMEOUT 400)
+    add_test(NAME s24_v3_hydraulics
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_s24_v3.py"
+                --mode hydraulics --binary $<TARGET_FILE:staci>)
+    set_tests_properties(s24_v3_hydraulics PROPERTIES LABELS "release;regression;s24_v3;hydraulics" TIMEOUT 180)
+    add_test(NAME s24_v3_flushing
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_s24_v3.py"
+                --mode flushing --binary $<TARGET_FILE:staci_flush>)
+    set_tests_properties(s24_v3_flushing PROPERTIES LABELS "release;regression;s24_v3;flushing" TIMEOUT 300)
+    if(STACI_BUILD_OPTIMIZERS)
+        add_test(NAME suite_isolation
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_suite_isolation.py"
+                    --staci $<TARGET_FILE:staci> --split $<TARGET_FILE:staci_split>
+                    --calibrate $<TARGET_FILE:staci_calibrate> --flush $<TARGET_FILE:staci_flush>)
+        set_tests_properties(suite_isolation PROPERTIES LABELS "release;regression;hydraulics;calibration;flushing" TIMEOUT 300)
+        add_test(NAME s24_v3_calibration
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_s24_v3.py"
+                    --mode calibration --binary $<TARGET_FILE:staci_calibrate>)
+        set_tests_properties(s24_v3_calibration PROPERTIES LABELS "release;regression;s24_v3;calibration" TIMEOUT 300)
+        add_test(NAME split_demand_balance
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_split_demand_balance.py"
+                    $<TARGET_FILE:staci_split>)
+        set_tests_properties(split_demand_balance PROPERTIES LABELS "release;regression;partition" TIMEOUT 120)
+        add_test(NAME split_cut_modes
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_split_cut_modes.py"
+                    $<TARGET_FILE:staci_split>)
+        set_tests_properties(split_cut_modes PROPERTIES LABELS "release;regression;partition" TIMEOUT 120)
+        add_test(NAME s24_v3_partition
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_s24_v3.py"
+                    --mode partition --binary $<TARGET_FILE:staci_split>)
+        set_tests_properties(s24_v3_partition PROPERTIES LABELS "release;regression;s24_v3;partition" TIMEOUT 300)
+    endif()
+    add_test(NAME flushing_valves
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_flushing_valves.py"
+                $<TARGET_FILE:staci_flush>)
     add_test(NAME flushing_scenarios
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_flushing.py"
                 $<TARGET_FILE:staci_flush> "${PROJECT_SOURCE_DIR}/tests/flushing_smoke.inp")
