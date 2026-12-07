@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='staci cut modes ') as temp:
             assert int(row['start_dma']) == assigned[row['start_node']]
             assert int(row['end_dma']) == assigned[row['end_node']]
             assert row['start_dma'] != row['end_dma']
-            if mode == 'valves_only': assert row['link_type'] in ('TCV', 'PRV')
+            if mode == 'valves_only': assert row['link_type'] in ('TCV', 'PRV', 'PSV', 'PBV', 'FCV')
         if mode == 'valves_only' and count == 3 and text == model:
             assert {row['link_id'] for row in boundary} == {'V1', 'V2'}
             closed = next(row for row in boundary if row['link_id'] == 'V2')
@@ -75,6 +75,17 @@ with tempfile.TemporaryDirectory(prefix='staci cut modes ') as temp:
     _, valves = run('valves', 'valves_only')
     assert valves['A'] != valves['B'] and valves['C'] != valves['D']
     assert run('xml', 'valves_only', xml=True)[1] == valves
+    # Force the regulating valve onto a boundary independently of optimizer/platform.
+    for kind in ('PRV', 'PSV', 'PBV', 'FCV'):
+        for suffix, status_line, expected in (
+                ('automatic', '', 'ACTIVE'), ('open', 'V2 Open', 'OPEN'),
+                ('closed', 'V2 Closed', 'CLOSED'), ('numeric', 'V2 15', 'ACTIVE')):
+            label = kind + '-' + suffix
+            text = model.replace('100 PRV 20', '100 ' + kind + ' 20').replace('V2 Closed', status_line)
+            run(label, 'valves_only', text=text)
+            with (root / label / 'boundary_links.csv').open() as stream:
+                valve = next(row for row in csv.DictReader(stream) if row['link_id'] == 'V2')
+            assert valve['model_status'] == expected, (label, valve)
     run('impossible', 'valves_only', count=4, fail=True)
     run('any-four', 'any_link', count=4)
     bypass = model.replace('[VALVES]', 'Bypass A B 10 100 120 0 Open\n[VALVES]')

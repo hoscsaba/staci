@@ -1246,7 +1246,11 @@ void CaptureModelLinkMetadata() {
                 valve->HasEpanetTcvMetadata() ? "TCV" : "THROTTLE_VALVE";
             diameter = sqrt(4 * edge->Get_Aref() / 3.14159265358979323846);
             if (control || valve->HasEpanetTcvMetadata()) {
-                auto status = valve->GetEpanetTcvStatus();
+                // Automatic valves start OPEN as a numerical warm start. The
+                // model state is ACTIVE unless an explicit status fixes it.
+                auto status = control && !control->fixed_status() &&
+                    string(control->valve_type()) != "GPV"
+                    ? EpanetTcvStatus::Active : valve->GetEpanetTcvStatus();
                 data.status = status == EpanetTcvStatus::Closed ? "CLOSED" :
                     status == EpanetTcvStatus::Open ? "OPEN" : "ACTIVE";
             }

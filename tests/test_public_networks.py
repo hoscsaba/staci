@@ -58,7 +58,7 @@ def run_case(binary, entry, output, timeout, reference_library=None, head_tolera
         else:
             outcome = 'unexpected_failure'
             diagnostic = diagnostic or '\n'.join(lines[-25:])
-        expected = entry['expected']
+        expected = entry.get('reference_solver_expected', entry['expected']) if reference_library else entry['expected']
         passed = outcome == expected or (expected == 'nonconvergence' and entry.get('accept_solved_improvement', False) and outcome == 'solved')
         if outcome in ('compatibility', 'nonconvergence'):
             passed = passed and source.name in diagnostic and all(
@@ -71,6 +71,7 @@ def run_case(binary, entry, output, timeout, reference_library=None, head_tolera
         if outcome == 'nonconvergence' and (not marker.exists() or marker.read_text().strip() != 'ERROR!'):
             passed = False
         result['warnings'] = [line[line.index('WARNING ['):] for line in lines if 'WARNING [' in line]
+        passed = passed and all(token in '\n'.join(result['warnings']) for token in entry.get('warning_contains', []))
         result.update(returncode=process.returncode, outcome=outcome, passed=passed,
                       diagnostic=diagnostic, log=str(case / 'staci-output.log'))
         if hashlib.sha256(network.read_bytes()).hexdigest() != entry['sha256']:
@@ -96,7 +97,15 @@ def run_case(binary, entry, output, timeout, reference_library=None, head_tolera
         except ReferenceError as error:
             result['reference_outcome'] = 'invalid_input' if error.code >= 200 else 'reference_numerical_failure'
             result['reference_error'] = dict(code=error.code, message=str(error))
-            if result['outcome'] == 'solved': result['passed'] = entry.get('reference_expected') == 'invalid_input' and result['reference_outcome'] == 'invalid_input' and error.code == entry.get('reference_error_code')
+            expected_error = (result['reference_outcome'] == entry.get('reference_expected')
+                              and error.code == entry.get('reference_error_code')
+                              and entry.get('reference_error_contains', '') in str(error))
+            if result['outcome'] == 'solved':
+                # A manifest-pinned reference failure is not numerical agreement.
+                # Retain all STACI outcome/warning/integrity checks above.
+                result['passed'] = result['passed'] and expected_error
+            if entry.get('reference_error_code') is not None and not expected_error:
+                result['passed'] = False
             if entry.get('reference_expected') == 'invalid_input' and result['reference_outcome'] != 'invalid_input': result['passed'] = False
         except Exception as error:
             result['reference_outcome'] = 'comparison_error'

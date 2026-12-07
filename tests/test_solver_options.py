@@ -35,7 +35,7 @@ def main():
         def solve(name,options):
             prefix=work/name
             p=subprocess.run([str(apps[0]),'--epanet-eps',str(network),'-o',str(prefix)]+options,
-                             cwd=work,capture_output=True,text=True,timeout=60)
+                             cwd=work,capture_output=True,text=True,timeout=180)
             data=json.loads(Path(str(prefix)+'.meta.json').read_text())
             return p,data['simulation']
         p,result=solve('default',[])

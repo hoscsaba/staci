@@ -542,13 +542,20 @@
         "valves": 0
       },
       "valve_types": [],
-      "expected": "compatibility",
-      "reason": "[TOPOLOGY] Component containing node 'junction1' (2 nodes) has no reservoir or tank connected through initially open links. No reference head/water supply is available.",
-      "diagnostic_contains": [
-        "[TOPOLOGY] Component containing node 'junction1' (2 nodes) has no reservoir or tank connected through initially open links. No reference head/water supply is available."
-      ],
+      "expected": "solved",
+      "reason": "Closed-link regularization permits a numerical solution at default tolerance; isolated heads/closed-link flows are artificial and must emit HYDRAULICS.ISOLATED_COMPONENT.",
+      "diagnostic_contains": [],
       "reference_expected": "reference_numerical_failure",
-      "reference_reason": "EPANET nominal convergence fails the independent junction-continuity audit at both reference accuracy settings; no numerical agreement can be claimed."
+      "reference_reason": "EPANET nominal convergence fails the independent junction-continuity audit at both reference accuracy settings; no numerical agreement can be claimed.",
+      "reference_solver_expected": "nonconvergence",
+      "accept_solved_improvement": true,
+      "warning_contains": [
+        "HYDRAULICS.ISOLATED_COMPONENT",
+        "artificial and does not establish water supply"
+      ],
+      "reference_error_code": 110,
+      "reference_error_contains": "flows violate junction continuity",
+      "reference_solver_reason": "At the reference 1e-12 m head tolerance, cancellation in the high-resistance closed-link equations can prevent convergence; a converged regularized result is also allowed. The independent EPANET continuity audit must still reject this unsupplied-demand case."
     },
     {
       "source": "wntr",
@@ -567,13 +574,20 @@
         "valves": 0
       },
       "valve_types": [],
-      "expected": "compatibility",
-      "reason": "[TOPOLOGY] Component containing node 'j1' (1 nodes) has no reservoir or tank connected through initially open links. No reference head/water supply is available.",
-      "diagnostic_contains": [
-        "[TOPOLOGY] Component containing node 'j1' (1 nodes) has no reservoir or tank connected through initially open links. No reference head/water supply is available."
-      ],
+      "expected": "solved",
+      "reason": "Closed-link regularization permits a numerical solution at default tolerance; isolated heads/closed-link flows are artificial and must emit HYDRAULICS.ISOLATED_COMPONENT.",
+      "diagnostic_contains": [],
       "reference_expected": "reference_numerical_failure",
-      "reference_reason": "EPANET nominal convergence fails the independent junction-continuity audit at both reference accuracy settings; no numerical agreement can be claimed."
+      "reference_reason": "EPANET nominal convergence fails the independent junction-continuity audit at both reference accuracy settings; no numerical agreement can be claimed.",
+      "reference_solver_expected": "nonconvergence",
+      "accept_solved_improvement": true,
+      "warning_contains": [
+        "HYDRAULICS.ISOLATED_COMPONENT",
+        "artificial and does not establish water supply"
+      ],
+      "reference_error_code": 110,
+      "reference_error_contains": "flows violate junction continuity",
+      "reference_solver_reason": "At the reference 1e-12 m head tolerance, cancellation in the high-resistance closed-link equations can prevent convergence; a converged regularized result is also allowed. The independent EPANET continuity audit must still reject this unsupplied-demand case."
     },
     {
       "source": "wntr",

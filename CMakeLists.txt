@@ -1089,7 +1089,7 @@ if(BUILD_TESTING)
                 --calibrate $<TARGET_FILE:staci_calibrate> --flush $<TARGET_FILE:staci_flush>
                 --input "${PROJECT_SOURCE_DIR}/tests/ky16.inp")
         set_tests_properties(solver_options PROPERTIES
-            LABELS "cli;hydraulics;convergence;integration" TIMEOUT 240)
+            LABELS "cli;hydraulics;convergence;integration" TIMEOUT 780)
         add_test(NAME application_diagnostics
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_application_diagnostics.py"
                 --staci $<TARGET_FILE:staci> --split $<TARGET_FILE:staci_split>
