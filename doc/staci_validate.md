@@ -66,6 +66,124 @@ and additional input findings are accumulated. An unsupported feature is distinc
 from an invalid numeric record. Source-free components can be acceptable for
 pure topology inspection but block hydraulic compatibility.
 
+## Diagnostic messages: errors, warnings and information
+
+Messages are currently in English. Each entry in `findings` contains `code`,
+`severity`, `section`, `element_id`, `line`, `message`, `value`, `scope` and
+`suggestion`. An unavailable source line is `null`; evidence in `value` may also
+be `null`. The current suggestion is a general request to review the input record,
+not an automatically generated repair. The validator never edits the INP.
+
+### Errors (`error`)
+
+These findings indicate invalid or inconsistent input. Available statistics can
+still be reported, but check `statistics.partial` before using totals.
+
+| Code | Meaning |
+| --- | --- |
+| `INPUT.NUMBER` | Missing, invalid or non-finite numeric field, including NaN/infinity. |
+| `INPUT.RECORD` | Incomplete record. |
+| `INPUT.COMPATIBILITY` | A shared reader compatibility error, such as a duplicate ID, invalid reference or invalid input parameter. The message gives the specific cause. |
+| `INPUT.DIAMETER` | Pipe or valve diameter is not positive. |
+| `INPUT.SELF_LOOP` | Both ends of a link refer to the same node. |
+| `INPUT.STATUS` | Invalid link status. |
+| `INPUT.PATTERN_REFERENCE` | Referenced pattern does not exist. |
+| `INPUT.CURVE_REFERENCE` | Referenced curve does not exist. |
+| `INPUT.DEMAND_REFERENCE` | Demand refers to an undefined junction. |
+| `INPUT.NODE_REFERENCE` | A node referenced by coordinates, quality, emitters, sources or mixing does not exist. |
+| `INPUT.LINK_REFERENCE` | A status or vertices record refers to an undefined link. |
+| `INPUT.CONTROL_REFERENCE` | A control or rule refers to an undefined observed/controlled object. This is not a full runtime rule validation. |
+| `INPUT.TRACE_REFERENCE` | The quality trace node does not exist. |
+| `INPUT.CURVE_ORDER` | Curve X values do not strictly increase. |
+| `INPUT.PUMP_CURVE` | Invalid head-curve direction. |
+| `INPUT.PUMP_SETTING` | Invalid pump setting. |
+| `INPUT.PUMP_SPEC` | Invalid pump specification. |
+| `INPUT.TANK_LEVELS` | Levels do not satisfy `0 <= minimum <= initial <= maximum`, with `minimum < maximum`. |
+| `INPUT.TANK_DIAMETER` | Tank diameter is not positive. |
+| `INPUT.TANK_VOLUME` | Minimum tank volume is negative. |
+| `INPUT.VOLUME_CURVE` | Tank volume is negative or does not strictly increase with level. |
+| `INPUT.CURVE_COVERAGE` | The tank volume curve does not cover the minimum-to-maximum level range. |
+| `INPUT.TIME` | Incomplete or unparseable time setting. |
+| `INPUT.TIME_OPTION` | Unknown time option. |
+| `INPUT.TIME_STATISTIC` | Invalid report statistic. |
+| `INPUT.TIME_RANGE` | Negative duration/start or a nonpositive time step. |
+| `INPUT.OPTION_RANGE` | A checked numeric option is outside its permitted range. |
+| `INPUT.NEGATIVE_VALUE` | Negative initial quality or emitter value. Negative demands are instead treated as injections. |
+| `DATA.NUMERIC_OVERFLOW` | A statistical aggregate is non-finite; affected values are replaced with null and statistics are marked partial. |
+
+### Warnings (`warning`)
+
+Warnings flag suspicious data, topology or support limitations. They do not
+necessarily mean the input is incorrect.
+
+| Code | Meaning |
+| --- | --- |
+| `DATA.RANGE` | Value outside a configured advisory range; evidence includes the normalized value, range and input record. |
+| `DATA.ZERO_LENGTH` | Zero-length pipe. |
+| `DATA.PATTERN_NEGATIVE` | Negative pattern multiplier. |
+| `DATA.REPEATED_STATUS` | Repeated status declaration for a link. |
+| `TOPOLOGY.ISOLATED_COMPONENT` | No initially open undirected path from a component to a reservoir/tank. Lists member nodes and closed boundary links. It does not determine pressure or service. |
+| `TOPOLOGY.NO_HEAD_REFERENCE` | A physical component has no reservoir/tank head reference, even when closed links are included. |
+| `TOPOLOGY.ORPHAN` | A node has no incident links. |
+| `SUPPORT.FEATURE` | An unimplemented feature or unknown EPANET section reported by the shared compatibility checker. |
+| `SUPPORT.EPS_CONFIGURATION` | The EPS parser reports ignored or altered input; this blocks the affected configured EPS/quality profile. |
+| `INPUT.READER_WARNING` | A warning forwarded from the existing INP reader; read its message for the interpretation or limitation. |
+
+### Information (`info`)
+
+| Code | Meaning |
+| --- | --- |
+| `DATA.PARALLEL_LINKS` | Multiple links join the same pair of nodes. This can be intentional; review possible duplicate imports. |
+| `DATA.UNUSED_PATTERN` | Pattern not referenced by the inputs tracked by this static audit. |
+| `DATA.UNUSED_CURVE` | Curve not referenced by the inputs tracked by this static audit. |
+
+Parallel links and unused definitions are not automatically errors.
+
+### Finding severity versus module support
+
+Always read both `findings` and `profiles`. A warning is not a guarantee of exit
+code 0: a `SUPPORT.*` warning can accompany a `blocked` module profile and cause
+exit code 2 even when `summary.errors` is zero. A source-free physical component
+also blocks hydraulic compatibility despite its topology finding being a warning.
+
+| Profile status | Meaning |
+| --- | --- |
+| `static_checks_passed` | The implemented static checks passed; hydraulic solvability and runtime feasibility are not certified. |
+| `blocked` | The module's input inspection found a restriction. Read `reasons` and, where present, `parser_warnings`. |
+| `blocked_by_input_errors` | The profile's checks passed, but general input errors invalidate the data. |
+| `not_configured` | No water-quality mode is selected in the INP; no mode is assumed. |
+
+The flushing inspector also reports its advisory messages in
+`profiles.flushing.warnings`; these are separate from the top-level findings
+and their warning count. Some module restrictions appear only in profile reasons.
+The text summary prints profile statuses and top-level findings; the JSON contains
+the detailed profile reasons, parser warnings and flushing warnings.
+
+`--target` determines which blocked profiles affect the exit code. General input
+errors remain blocking regardless of target. With `--target all`, any blocked
+profile is blocking. Exit 0 permits advisory warnings and unconfigured quality;
+exit 2 indicates input/configuration or selected-profile failure; exit 1 indicates
+an I/O/internal failure. CLI and file failures may terminate before a full report
+is available. CLI diagnostics include `VALIDATE.CLI` (missing/repeated/unknown
+arguments) and `VALIDATE.OUTPUT` (an output would overwrite the input); shared
+configuration and I/O handling provide their own diagnostic messages.
+
+### S24_V3 example
+
+The regression fixture `tests/regressions/s24_v3/S24_V3.inp` produces 714 nodes,
+731 links, zero errors and two top-level warnings:
+
+- `TOPOLOGY.ISOLATED_COMPONENT`: node `470690B` has no initially open path to a
+  reservoir/tank. The report lists closed valve `470690` as its boundary link.
+- `INPUT.READER_WARNING`: steady quality import applies first-order reactions and
+  CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+
+There is one physical component and two initially open components. All five
+profiles pass their static checks, so the default invocation returns exit 0.
+This does not certify a hydraulic or flushing solution. In particular, the
+validator never reports calculated negative pressure, flow or velocity: no solver
+is run, and the isolated node is not assigned an invented hydraulic state.
+
 ## Isolation and statistics
 
 Two graph views retain all parsed nodes: physical connectivity including closed
