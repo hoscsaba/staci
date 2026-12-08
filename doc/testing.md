@@ -413,3 +413,8 @@ python3 tests/check_ci_test_results.py build/release-tests.xml
 Use optimizers and the pinned EPANET reference dependencies. Missing/skipped
 required tests fail the gate. Signed chlorine checks include negative decay,
 zero reaction, positive growth and rejection of unstable steady growth.
+
+The mandatory `static_validation` release test runs `staci_validate` on S24_V3
+and synthetic malformed/isolated/unit-conversion cases. It checks exact static
+statistics, demand-category replacement semantics, warnings, module support,
+input immutability and the absence of hydraulic solver output files.

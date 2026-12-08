@@ -11,6 +11,7 @@ file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
 # own entry points and are not part of the staci executable.
 set(MAIN_FILE "${PROJECT_SOURCE_DIR}/src/Staci.cpp")
 set(EXCLUDE_FILES
+    "${PROJECT_SOURCE_DIR}/src/staci_validate.cpp"
     "${PROJECT_SOURCE_DIR}/src/staci_flush.cpp"
     "${PROJECT_SOURCE_DIR}/src/flushing.cpp"
     "${PROJECT_SOURCE_DIR}/src/flushing_plan.cpp"
@@ -37,7 +38,7 @@ target_compile_features(staci_core PUBLIC cxx_std_17)
 target_include_directories(staci_core PUBLIC "${PROJECT_SOURCE_DIR}/include/staci")
 find_package(nlohmann_json 3.2.0 CONFIG REQUIRED)
 target_link_libraries(staci_diagnostics PRIVATE nlohmann_json::nlohmann_json)
-target_link_libraries(staci_core PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(staci_core PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(${PROJECT_NAME} PRIVATE staci_core)
 add_executable(staci_flush src/staci_flush.cpp)
 target_link_libraries(staci_flush PRIVATE staci_core)
@@ -47,7 +48,9 @@ option(STACI_BUILD_OPTIMIZERS "Build the pagmo2-based calibrate and split tools"
 option(STACI_BUILD_MATLAB_MEX
     "Build the optional general in-memory MATLAB interface" OFF)
 option(STACI_BUILD_CPP_EXAMPLES "Build the user-facing C++ examples" ON)
-set(STACI_EXECUTABLE_TARGETS ${PROJECT_NAME} staci_flush)
+add_executable(staci_validate src/staci_validate.cpp)
+target_link_libraries(staci_validate PRIVATE staci_core nlohmann_json::nlohmann_json)
+set(STACI_EXECUTABLE_TARGETS ${PROJECT_NAME} staci_flush staci_validate)
 
 if(STACI_BUILD_OPTIMIZERS)
     find_package(Pagmo CONFIG REQUIRED)
@@ -1191,6 +1194,11 @@ if(BUILD_TESTING)
     set_tests_properties(public_epanet_networks PROPERTIES
         LABELS "epanet;hydraulics;public_networks;compatibility"
         TIMEOUT 1800)
+    add_test(NAME static_validation
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_validate.py"
+                --binary $<TARGET_FILE:staci_validate>
+                --s24 "${PROJECT_SOURCE_DIR}/tests/regressions/s24_v3/S24_V3.inp")
+    set_tests_properties(static_validation PROPERTIES LABELS "release;regression;validation;statistics" TIMEOUT 120)
     add_test(NAME flushing_worked_example
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_flushing_example.py"
                 $<TARGET_FILE:staci_flush> "${PROJECT_SOURCE_DIR}/examples/flushing")

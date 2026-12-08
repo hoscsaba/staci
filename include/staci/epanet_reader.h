@@ -30,7 +30,7 @@ public:
     std::string read_setting(const std::string &name) const;
     const EpanetDocument &document() const { return document_; }
 
-private:
+public:
     struct Record {
         std::size_t line_number;
         std::string text;
@@ -44,6 +44,17 @@ private:
         std::string message;
     };
 
+    const std::map<std::string, std::vector<Record>> &sections() const { return sections_; }
+    const std::vector<Warning> &warnings() const { return warnings_; }
+    std::vector<std::string> compatibility_problems(bool require_supply = true) const;
+    double flow_si(double v) const { return flow_to_m3_per_hour(v) / 3600.; }
+    double length_si(double v) const { return length_to_metres(v); }
+    double diameter_si(double v) const { return pipe_diameter_to_metres(v); }
+    const std::string &flow_units() const { return flow_units_; }
+    const std::string &headloss() const { return headloss_model_; }
+    const std::string &default_pattern() const { return default_pattern_; }
+    double demand_multiplier() const { return demand_multiplier_; }
+private:
     std::string filename_;
     EpanetDocument document_;
     std::map<std::string, std::vector<Record> > sections_;

@@ -1135,3 +1135,9 @@ int run(int argc, char **argv) {
   return execute(options);
 }
 } // namespace flushing
+
+namespace flushing {
+std::vector<std::string> inspect_input(const std::string &path) {
+  return inspect(path).warnings;
+}
+}

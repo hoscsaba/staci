@@ -1,6 +1,7 @@
 #include "EpanetEmitter.h"
 #include "diagnostics.h"
 #include "epanet_extended_simulation.h"
+#include "epanet_input_time.h"
 
 #include "Agelem.h"
 #include "Cso.h"
@@ -555,6 +556,8 @@ public:
             }
         }
     }
+
+    const std::vector<std::string> &input_warnings() const { return warnings_; }
 
     bool solve_initial(Staci &system) {
         std::map<std::string, Csomopont *> nodes;
@@ -3143,4 +3146,18 @@ void EpanetSteadyQualitySimulation::run(Staci &system) {
     SimulationModel model(input_filename_, quality_mode_);
     model.run_steady_quality(system, output_prefix_, quality_mode_,
                              compute_sensitivity_);
+}
+
+namespace epanet_input {
+long long time_seconds(const std::vector<std::string> &fields, std::size_t value_index, bool clock) {
+    return clock ? parse_clock_seconds(fields, value_index, "[TIMES]")
+                 : parse_duration_seconds(fields, value_index, "[TIMES]");
+}
+} // namespace epanet_input
+
+namespace epanet_input {
+std::vector<std::string> inspect_configuration(const std::string &filename) {
+    const SimulationModel parsed_input(filename);
+    return parsed_input.input_warnings();
+}
 }

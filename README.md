@@ -986,3 +986,10 @@ Detailed implementation notes remain available in
 [error classification](doc/error_classification.md),
 [Anytown adaptation](doc/anytown_physical_model.md) and
 [the test reference](doc/testing.md).
+
+## Static INP validation and statistics
+
+`staci_validate network.inp --output validation/` checks input data and reports
+network statistics without running any hydraulic or quality calculation. It
+shares STACI's INP reader, unit conversion and compatibility checks. See
+[the validator manual](doc/staci_validate.md) for profiles, configuration and limitations.

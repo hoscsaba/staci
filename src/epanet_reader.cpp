@@ -93,7 +93,7 @@ EpanetReader::EpanetReader(const std::string &filename, bool extended_period)
     configure_settings();
 }
 
-void EpanetReader::validate_hydraulic_compatibility(bool require_supply) const {
+std::vector<std::string> EpanetReader::compatibility_problems(bool require_supply) const {
     std::vector<std::string> problems;
     auto problem = [&](const std::string &section, const Record &record,
                        const std::string &message) {
@@ -265,6 +265,11 @@ void EpanetReader::validate_hydraulic_compatibility(bool require_supply) const {
                     std::to_string(component.size()) + " nodes) has no reservoir or tank connected even when closed links are included. No reference head/water supply is available.");
         }
     }
+    return problems;
+}
+
+void EpanetReader::validate_hydraulic_compatibility(bool require_supply) const {
+    const auto problems = compatibility_problems(require_supply);
     if (!problems.empty()) {
         std::ostringstream message;
         message << "ERROR [EPANET][COMPATIBILITY] Network '" << filename_ << "': "

@@ -254,6 +254,7 @@ int run(const char *program, int argc, char **argv, const std::function<int(int,
         const auto equals = argument.find('=');
         const std::string key = argument.substr(0, equals);
         if (key == "--head-tolerance-m" || key == "--mass-tolerance-kg-s" || key == "--max-iterations") {
+            if (std::string(program) == "staci_validate") { argument_error = "staci_validate does not accept hydraulic solver options."; break; }
             std::string value;
             if (equals != std::string::npos) value = argument.substr(equals + 1);
             else if (i + 1 < argc && std::string(argv[i+1]).find("--") != 0) value = argv[++i];
@@ -304,7 +305,7 @@ int run(const char *program, int argc, char **argv, const std::function<int(int,
         } catch (...) {
             error("UNEXPECTED_EXCEPTION","Unknown exception escaped the application."); result = calculation_error;
         }
-        if (show_solver_help && result == success)
+        if (show_solver_help && result == success && std::string(program) != "staci_validate")
             std::cout << "\nCommon hydraulic solver options (all four applications):\n"
                 "  --head-tolerance-m VALUE    RMS head residual limit [m]; INP default 0.0001 (0.1 mm).\n"
                 "  --mass-tolerance-kg-s VALUE RMS continuity residual limit [kg/s]; INP default 1e-8.\n"
