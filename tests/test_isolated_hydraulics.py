@@ -59,5 +59,51 @@ with tempfile.TemporaryDirectory(prefix='staci isolated hydraulic ') as temp:
  assert math.isclose(demand['links']['V']['flow_m3s'],.001,abs_tol=1e-8)
  run('opened',base.replace('V CLOSED','V OPEN'),warn=False)
  run('supplied-both-sides',base.replace('[VALVES]','Bypass R Y 100 100 120 0 OPEN\n[VALVES]'),warn=False)
- run('physically-disconnected',base.replace('V A X 100 TCV 0 0','').replace('V CLOSED',''),expected=2)
+ disconnected=base.replace('V A X 100 TCV 0 0','').replace('V CLOSED','')
+ data=run('physically-disconnected',disconnected,warn=False)
+ assert not data['nodes']['X']['head_defined'] and not data['nodes']['Y']['head_defined']
+ assert data['nodes']['A']['head_defined']
+ assert abs(data['links']['Tail']['flow_m3s'])<1e-10
+ run('disconnected-demand',disconnected.replace('X 15 0','X 15 1'),expected=2)
+ data=run('disconnected-closed',disconnected.replace('Tail X Y 30 100 120 0 OPEN','Tail X Y 30 100 120 0 CLOSED'),warn=False)
+ assert not data['nodes']['Y']['head_defined']
+ closed_pump=disconnected.replace('Tail X Y 30 100 120 0 OPEN','[PUMPS]\nTail X Y HEAD C\n[CURVES]\nC 5 20\n[STATUS]\nTail CLOSED')
+ data=run('disconnected-closed-pump',closed_pump,warn=False)
+ assert not data['nodes']['X']['head_defined'] and not data['nodes']['Y']['head_defined']
+ assert abs(data['links']['Tail']['flow_m3s'])<1e-10
+ # CV closure occurs only after a Newton update: the old solver failed at
+ # the next factorization. The lower downstream head also checks reopening.
+ dynamic="""[JUNCTIONS]
+A 100 10
+X 100 0
+[RESERVOIRS]
+R 150
+S 145
+[PIPES]
+P R A 100 150 120 0 OPEN
+CV A X 1 600 120 0 CV
+[VALVES]
+V X S 600 TCV 0 0
+[STATUS]
+V CLOSED
+[OPTIONS]
+UNITS LPS
+HEADLOSS H-W
+[END]
+"""
+ data=run('dynamic-cv-reopens',dynamic)
+ assert data['nodes']['X']['head_defined']
+ # Allow the default solver's aggregate head-residual tolerance.
+ assert math.isclose(data['nodes']['X']['head_m'],data['nodes']['A']['head_m'],abs_tol=1e-3)
+ assert abs(data['links']['CV']['flow_m3s'])<1e-8
+ data=run('dynamic-cv-remains-closed',dynamic.replace('S 145','S 155'))
+ assert not data['nodes']['X']['head_defined']
+ assert data['nodes']['A']['head_defined']
+ assert not data['links']['CV']['enabled']
+ assert abs(data['links']['CV']['flow_m3s'])<1e-8
+ for label in ('dynamic-cv-reopens','dynamic-cv-remains-closed'):
+  records=[json.loads(line) for line in (root/label/'staci-diagnostics.jsonl').read_text().splitlines()]
+  warnings=[r for r in records if r.get('code')=='HYDRAULICS.ISOLATED_COMPONENT']
+  assert any("'CV'" in r['message'] and "'X'" in r['message'] for r in warnings)
+  assert len({r['message'] for r in warnings})==len(warnings)
 print('Isolated hydraulic checks passed')

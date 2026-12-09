@@ -51,3 +51,25 @@ steady age is unbounded there (`QUALITY.AGE_UNBOUNDED`, null/NaN). EPS follows
 stored water over time. `QUALITY.TANK_LIMIT_HOLD` stops quality EPS with exit 3
 and partial output when held hydraulic flows would exceed tank limits.
 See [quality controls](quality_control.md) for chlorine and tank assumptions.
+
+## Isolated hydraulic results
+
+A successful numerical solve can still contain physically undefined heads.
+Inspect `head_defined` on nodes in the steady hydraulic JSON, alongside the
+process status and `converged`. Never use heads with `head_defined: false` as
+supply-pressure evidence. Closed-link regularization can carry artificial flow
+without creating a physically open water-supply path.
+
+| Diagnostic | Meaning |
+| --- | --- |
+| `HYDRAULICS.ISOLATED_COMPONENT` | No currently open path to a reference head; closed boundaries are regularized. |
+| `HYDRAULICS.UNREFERENCED_COMPONENT` | A source-free zero-demand component uses numerical head references. |
+| `HYDRAULICS.REGULARIZED_CLOSED_FLOW` | A closed regularized valve carries artificial computed flow; this is not actual supply. |
+| `HYDRAULICS.NEGATIVE_PRESSURE` | Numerical convergence does not establish feasible demand delivery. |
+| `HYDRAULICS.UNSUPPLIED_DEMAND` | A physically source-free component has demand or a pressure-dependent outlet; the solve is rejected. |
+
+The first four are warnings; `UNSUPPLIED_DEMAND` is an error. A true numerical
+failure remains `HYDRAULICS.NONCONVERGENCE`, even when isolation warnings are also
+present. The isolated PRV regression checks warning severities, undefined heads
+and exit/result consistency at default and strict tolerances. See
+[testing](testing.md) and the [compatibility update](epanet_compatibility_update.md).

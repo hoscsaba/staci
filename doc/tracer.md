@@ -43,6 +43,13 @@ Invalid origins, source nodes and source patterns produce structured input error
 
 ## Numerical meaning
 
+Transport excludes dynamically closed check valves and stopped pumps as well as
+explicitly closed links. Numerical continuation flows no larger than aggregate
+closed-link leakage are treated as stagnant, with an absolute cutoff cap of
+`1e-8 m3/s` (0.00001 L/s). This also handles leakage split across parallel paths;
+`QUALITY.CLOSED_FLOW` records the suppression. No-exchange results must not be
+interpreted as physically determined zero source fractions.
+
 Steady solves the fixed-hydraulic mixing equations directly with a sparse linear
 solver. It does not time-march to equilibrium. Demand patterns, source patterns
 and controls are evaluated for the initial hydraulic state. It cannot provide

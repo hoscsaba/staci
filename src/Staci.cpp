@@ -1177,6 +1177,13 @@ void Staci::build_vectors(Vec_DP &x, Vec_DP &f, bool create_sparse_pattern) {
     }
   }
 
+  for (int node : hydraulic_gauge_nodes_) {
+    const int row = agelemek.size() + node;
+    f[row] = cspok[node]->Get_p() + cspok[node]->Get_h();
+    for (int edge : cspok[node]->ag_be) m_Ax[sparse_position(edge, row)] = 0;
+    for (int edge : cspok[node]->ag_ki) m_Ax[sparse_position(edge, row)] = 0;
+    m_Ax[sparse_position(row, row)] = 1;
+  }
   //    int NN = x.size();
   //    m_jac.clear();
   //    vector<double> tmp;
@@ -1349,6 +1356,9 @@ void Staci::build_vectors_frozen_Jacobian(Vec_DP &x, Vec_DP &f) {
 
     // col[agelemek.size() + i] = -cspok[i]->Get_fogy();
   }
+  for (int node : hydraulic_gauge_nodes_)
+    f[agelemek.size() + node] = cspok[node]->Get_p() + cspok[node]->Get_h();
+
 }
 
 //--------------------------------------------------------------
@@ -1356,65 +1366,114 @@ bool Staci::solve_system() {
   if (load_purpose_ == LoadPurpose::Topology)
     throw diagnostics::Error("HYDRAULICS.TOPOLOGY_ONLY",
         "A topology-only model cannot be used for a hydraulic solve; reload with hydraulic validation.");
-  // Find components using the current open links before each solve. Only
-  // closed boundaries incident to an unsupplied component need regularization.
-  vector<vector<int>> open_adj(cspok.size());
-  vector<bool> source(cspok.size(), false), closed(agelemek.size(), false);
-  for (size_t i = 0; i < agelemek.size(); ++i) {
-    auto *edge = agelemek[i];
-    edge->SetClosedLinkRegularization(false);
-    int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
-    if (edge->Get_Csp_db() == 1) {
-      if (a >= 0 && (edge->GetType() == "KonstNyomas" || edge->GetType() == "Vegakna")) source[a] = true;
-      continue;
-    }
-    closed[i] = !edge->Is_enabled();
-    if (auto *pump = dynamic_cast<EpanetPumpConfigurable *>(edge))
-      closed[i] = closed[i] || pump->GetOperatingSpeed() <= 0;
-    if (!closed[i] && a >= 0 && b >= 0) {
-      open_adj[a].push_back(b); open_adj[b].push_back(a);
-    }
-  }
-  vector<int> component(cspok.size(), -1);
-  vector<bool> supplied;
-  vector<vector<int>> members;
-  for (size_t node = 0; node < cspok.size(); ++node) {
-    if (component[node] >= 0) continue;
-    int id = members.size();
-    vector<int> todo{static_cast<int>(node)}; component[node] = id;
-    bool has_source = false;
-    for (size_t j = 0; j < todo.size(); ++j) {
-      int current = todo[j]; has_source = has_source || source[current];
-      for (int next : open_adj[current]) if (component[next] < 0) {
-        component[next] = id; todo.push_back(next);
+  std::unordered_set<std::string> isolation_warnings;
+  vector<bool> previous_closed;
+  bool isolation_initialized = false;
+  m_sparse_pattern_valid = false;
+  auto refresh_isolation = [&]() {
+    const auto previous_gauges = hydraulic_gauge_nodes_;
+    // Re-evaluate the active topology after Newton updates and valve changes.
+    // f/df can close a CV even though its user-specified status remains enabled.
+    vector<vector<int>> open_adj(cspok.size()), physical_adj(cspok.size());
+    hydraulic_gauge_nodes_.clear();
+
+    for (auto *node : cspok) node->hydraulic_head_defined = true;
+    vector<bool> source(cspok.size(), false), closed(agelemek.size(), false);
+    for (size_t i = 0; i < agelemek.size(); ++i) {
+      auto *edge = agelemek[i];
+      edge->SetClosedLinkRegularization(false);
+      int a = edge->Get_Cspe_Index(), b = edge->Get_Cspv_Index();
+      if (edge->Get_Csp_db() == 1) {
+        if (a >= 0 && (edge->GetType() == "KonstNyomas" || edge->GetType() == "Vegakna")) source[a] = true;
+        continue;
+      }
+      if (a >= 0 && b >= 0) { physical_adj[a].push_back(b); physical_adj[b].push_back(a); }
+      closed[i] = !edge->Is_enabled();
+      if (auto *pipe = dynamic_cast<Cso *>(edge))
+        if (pipe->IsCheckValve() && a >= 0 && b >= 0)
+          closed[i] = closed[i] || pipe->IsCheckValveClosed({cspok[a]->Get_p(), cspok[b]->Get_p(),
+                                                          cspok[a]->Get_h(), cspok[b]->Get_h()});
+      if (auto *pump = dynamic_cast<EpanetPumpConfigurable *>(edge))
+        closed[i] = closed[i] || pump->GetOperatingSpeed() <= 0;
+      if (!closed[i] && a >= 0 && b >= 0) {
+        open_adj[a].push_back(b); open_adj[b].push_back(a);
       }
     }
-    members.push_back(todo); supplied.push_back(has_source);
-  }
-  vector<vector<string>> regularized_boundaries(members.size());
-  for (size_t i = 0; i < agelemek.size(); ++i) {
-    auto *edge = agelemek[i];
-    if (!closed[i] || edge->Get_Csp_db() != 2) continue;
-    int a = component[edge->Get_Cspe_Index()], b = component[edge->Get_Cspv_Index()];
-    if (a == b || (supplied[a] && supplied[b])) continue;
-    if (!(dynamic_cast<Cso *>(edge) || dynamic_cast<JelleggorbesFojtas *>(edge) ||
-          dynamic_cast<EpanetPumpConfigurable *>(edge))) continue;
-    edge->SetClosedLinkRegularization(true);
-    if (!supplied[a]) regularized_boundaries[a].push_back(edge->Get_nev());
-    if (!supplied[b]) regularized_boundaries[b].push_back(edge->Get_nev());
-  }
-  for (size_t id = 0; id < members.size(); ++id) {
-    if (supplied[id] || regularized_boundaries[id].empty()) continue;
-    ostringstream msg;
-    msg << "Network '" << def_file << "': component containing node '"
-        << cspok[members[id][0]]->Get_nev() << "' (" << members[id].size()
-        << " nodes) has no open path to a reference head. Closed boundary links:";
-    for (const auto &name : regularized_boundaries[id]) msg << " '" << name << "'";
-    msg << ". Applying EPANET-style high-resistance regularization. Returned heads in this component "
-           "are numerical reference values, not physically determined isolated pressures; "
-           "any flow through these closed links is artificial and does not establish water supply.";
-    diagnostics::warning("HYDRAULICS.ISOLATED_COMPONENT", msg.str());
-  }
+    vector<int> component(cspok.size(), -1);
+    vector<bool> supplied;
+    vector<vector<int>> members;
+    for (size_t node = 0; node < cspok.size(); ++node) {
+      if (component[node] >= 0) continue;
+      int id = members.size();
+      vector<int> todo{static_cast<int>(node)}; component[node] = id;
+      bool has_source = false;
+      for (size_t j = 0; j < todo.size(); ++j) {
+        int current = todo[j]; has_source = has_source || source[current];
+        for (int next : open_adj[current]) if (component[next] < 0) {
+          component[next] = id; todo.push_back(next);
+        }
+      }
+      members.push_back(todo); supplied.push_back(has_source);
+      if (!has_source) for (int current : todo) cspok[current]->hydraulic_head_defined = false;
+    }
+    vector<bool> seen_physical(cspok.size(), false), unreferenced(cspok.size(), false);
+    for (size_t start = 0; start < cspok.size(); ++start) {
+      if (seen_physical[start]) continue;
+      vector<int> todo{static_cast<int>(start)}; seen_physical[start] = true;
+      bool has_source = false;
+      for (size_t j = 0; j < todo.size(); ++j) {
+        has_source = has_source || source[todo[j]];
+        for (int next : physical_adj[todo[j]]) if (!seen_physical[next]) {
+          seen_physical[next] = true; todo.push_back(next);
+        }
+      }
+      if (has_source) continue;
+      for (int node : todo) {
+        if (cspok[node]->Get_fogy() != 0 || cspok[node]->DemandDerivative() != 0)
+          throw diagnostics::Error("HYDRAULICS.UNSUPPLIED_DEMAND", "A source-free component has nonzero demand or a pressure-dependent outlet.");
+        unreferenced[node] = true;
+        cspok[node]->hydraulic_head_defined = false;
+      }
+      if (isolation_warnings.insert("unreferenced:" + cspok[start]->Get_nev()).second)
+        diagnostics::warning("HYDRAULICS.UNREFERENCED_COMPONENT",
+        "Source-free zero-demand component containing node '" + cspok[start]->Get_nev() +
+        "': numerical head gauges are used; heads and pressures are not physically determined. See head_defined in hydraulic JSON.");
+    }
+    for (const auto &group : members)
+      if (unreferenced[group.front()]) hydraulic_gauge_nodes_.push_back(group.front());
+    vector<vector<string>> regularized_boundaries(members.size());
+    for (size_t i = 0; i < agelemek.size(); ++i) {
+      auto *edge = agelemek[i];
+      if (!closed[i] || edge->Get_Csp_db() != 2) continue;
+      if (unreferenced[edge->Get_Cspe_Index()]) continue;
+      int a = component[edge->Get_Cspe_Index()], b = component[edge->Get_Cspv_Index()];
+      if (a == b || (supplied[a] && supplied[b])) continue;
+      if (!(dynamic_cast<Cso *>(edge) || dynamic_cast<JelleggorbesFojtas *>(edge) ||
+            dynamic_cast<EpanetPumpConfigurable *>(edge))) continue;
+      edge->SetClosedLinkRegularization(true);
+      if (!supplied[a]) regularized_boundaries[a].push_back(edge->Get_nev());
+      if (!supplied[b]) regularized_boundaries[b].push_back(edge->Get_nev());
+    }
+    for (size_t id = 0; id < members.size(); ++id) {
+      if (supplied[id] || regularized_boundaries[id].empty()) continue;
+      ostringstream msg;
+      msg << "Network '" << def_file << "': component containing node '"
+          << cspok[members[id][0]]->Get_nev() << "' (" << members[id].size()
+          << " nodes) has no open path to a reference head. Closed boundary links:";
+      for (const auto &name : regularized_boundaries[id]) msg << " '" << name << "'";
+      msg << ". Applying EPANET-style high-resistance regularization. Returned heads in this component "
+             "are numerical reference values, not physically determined isolated pressures; "
+             "any flow through these closed links is artificial and does not establish water supply.";
+      if (isolation_warnings.insert(msg.str()).second)
+        diagnostics::warning("HYDRAULICS.ISOLATED_COMPONENT", msg.str());
+    }
+    const bool changed = !isolation_initialized || closed != previous_closed ||
+                         hydraulic_gauge_nodes_ != previous_gauges;
+    if (hydraulic_gauge_nodes_ != previous_gauges) m_sparse_pattern_valid = false;
+    previous_closed = closed;
+    isolation_initialized = true;
+    return changed;
+  };
   const int N = cspok.size() + agelemek.size();
   Vec_DP x(N), f(N);
   int iter = 0;
@@ -1494,8 +1553,9 @@ bool Staci::solve_system() {
   while ((iter < iter_max) && (!konv_ok)) {
     if (debug_level > 0) progress_file_write((double)iter / iter_max * 100.0);
 
+    const bool topology_changed = refresh_isolation();
     bool used_frozen_jacobian = false;
-    if (has_channels || safeguarded_newton || iter == 0 || (e_mp > 0.1 || e_p > 0.1) || (iter % 5 == 0))
+    if (topology_changed || has_channels || safeguarded_newton || iter == 0 || (e_mp > 0.1 || e_p > 0.1) || (iter % 5 == 0))
       build_vectors(x, f, !m_sparse_pattern_valid);
     else {
       build_vectors_frozen_Jacobian(x, f);
@@ -1543,6 +1603,7 @@ bool Staci::solve_system() {
       konv_ok=false;
       m_relax=initial_relax;
       e_mp_r=e_p_r=1e10;
+      refresh_isolation();
       build_vectors(x,f,false);
       compute_error(f,e_mp,e_p,e_mp_r,e_p_r,konv_ok);
       konv_ok=false;

@@ -1,3 +1,4 @@
+#include "epanet_pattern.h"
 #include "validation.h"
 #include "epanet_input_time.h"
 #include "epanet_reader.h"
@@ -144,7 +145,9 @@ json inspect(const std::string &filename, const json &settings,
     if (pos != std::string::npos)
       line = std::stoul(msg.substr(pos + 6));
     bool unsupported = msg.find("not implemented") != std::string::npos ||
-                       msg.find("Unknown EPANET section") != std::string::npos;
+                       msg.find("Unknown EPANET section") != std::string::npos ||
+                       msg.find("not supported") != std::string::npos ||
+                       msg.find("Unsupported") != std::string::npos;
     issue(unsupported ? "SUPPORT.FEATURE" : "INPUT.COMPATIBILITY",
           unsupported ? "warning" : "error", sec, id, line, msg, nullptr,
           unsupported ? "hydraulics,partition" : "model");
@@ -196,6 +199,10 @@ json inspect(const std::string &filename, const json &settings,
             "Curve X values must strictly increase.");
     points.emplace_back(x, y);
   }
+  bool quality_configured = false;
+  for (const auto &r : sections["OPTIONS"])
+    if (r.fields.size() > 1 && upper(r.fields[0]) == "QUALITY")
+      quality_configured = upper(r.fields[1]) != "NONE";
   json times = json::object();
   for (const auto &r : sections["TIMES"]) {
     auto key = upper(r.fields[0]);
@@ -206,13 +213,13 @@ json inspect(const std::string &filename, const json &settings,
                                  "RANGE"}
                .count(upper(r.fields[1])))
         issue("INPUT.TIME_STATISTIC", "error", "TIMES", r.fields[0],
-              r.line_number, "Invalid report statistic.");
+              r.line_number, "Invalid report statistic.", nullptr, "eps,quality");
       continue;
     }
     if (key != "DURATION") {
       if (r.fields.size() < 2) {
         issue("INPUT.TIME", "error", "TIMES", r.fields[0], r.line_number,
-              "Incomplete time option.");
+              "Incomplete time option.", nullptr, "eps,quality");
         continue;
       }
       key += " " + upper(r.fields[1]);
@@ -224,22 +231,30 @@ json inspect(const std::string &filename, const json &settings,
         "REPORT TIMESTEP", "REPORT START",       "START CLOCKTIME"};
     if (!keys.count(key)) {
       issue("INPUT.TIME_OPTION", "error", "TIMES", r.fields[0], r.line_number,
-            "Unknown time option: " + key);
+            "Unknown time option: " + key, nullptr, "eps,quality");
       continue;
     }
     try {
       auto seconds =
           epanet_input::time_seconds(r.fields, index, key == "START CLOCKTIME");
-      if (seconds < 0 ||
+      if (key == "QUALITY TIMESTEP" && seconds == 0 && !quality_configured) {
+        times[key] = seconds;
+        issue("DATA.INACTIVE_QUALITY_TIMESTEP", "info", "TIMES", r.fields[0],
+              r.line_number,
+              "Zero quality timestep is inactive because no quality mode is "
+              "selected. Supply a positive timestep when enabling quality.",
+              seconds, "quality");
+      } else if (seconds < 0 ||
           (key.find("TIMESTEP") != std::string::npos && seconds == 0))
         issue("INPUT.TIME_RANGE", "error", "TIMES", r.fields[0], r.line_number,
               "Duration/start must be nonnegative and time steps positive.",
-              seconds);
+              seconds, key == "QUALITY TIMESTEP" && !quality_configured
+                           ? "quality" : "eps,quality");
       else
         times[key] = seconds;
     } catch (const std::exception &e) {
       issue("INPUT.TIME", "error", "TIMES", r.fields[0], r.line_number,
-            e.what());
+            e.what(), nullptr, "eps,quality");
     }
   }
   for (const auto &r : sections["OPTIONS"]) {
@@ -262,12 +277,12 @@ json inspect(const std::string &filename, const json &settings,
   std::set<std::string> used_patterns, used_curves;
   auto pattern_ref = [&](const Record &r, const std::string &sec,
                          const std::string &id) {
-    if (id.empty())
+    if (epanet_input::no_pattern(id, patterns.count(id)))
       return;
     used_patterns.insert(id);
     if (!patterns.count(id))
       issue("INPUT.PATTERN_REFERENCE", "error", sec, r.fields[0], r.line_number,
-            "Undefined pattern: " + id);
+            "Undefined pattern: " + id, nullptr, "hydraulics,flushing,eps,quality");
   };
   auto curve_ref = [&](const Record &r, const std::string &sec,
                        const std::string &id) {
@@ -304,7 +319,7 @@ json inspect(const std::string &filename, const json &settings,
         if (r.fields.size() > 6 && numeric(sec, r, 6) < 0)
           issue("INPUT.TANK_VOLUME", "error", sec, r.fields[0], r.line_number,
                 "Minimum volume must be nonnegative.");
-        if (r.fields.size() > 7) {
+        if (r.fields.size() > 7 && r.fields[7] != "*") {
           curve_ref(r, sec, r.fields[7]);
           auto &c = curves[r.fields[7]];
           for (size_t i = 0; i < c.size(); ++i)
@@ -331,6 +346,8 @@ json inspect(const std::string &filename, const json &settings,
     double raw = numeric(sec, r, amount, sec == "JUNCTIONS");
     std::string pattern =
         r.fields.size() > pat ? r.fields[pat] : reader.default_pattern();
+    // A missing default pattern means a constant multiplier of one (EPANET).
+    if (r.fields.size() <= pat && !patterns.count(pattern)) pattern.clear();
     pattern_ref(r, sec, pattern);
     if (!nodes.count(r.fields[0]) || nodes[r.fields[0]].type != "JUNCTIONS") {
       issue("INPUT.DEMAND_REFERENCE", "error", sec, r.fields[0], r.line_number,
@@ -348,8 +365,9 @@ json inspect(const std::string &filename, const json &settings,
     positive += std::max(0., value);
     inflow += std::max(0., -value);
     ++demand_categories;
-    if (pattern.empty() || patterns.count(pattern))
-      first_total += value * (pattern.empty() ? 1 : patterns[pattern].front());
+    const bool absent = epanet_input::no_pattern(pattern, patterns.count(pattern));
+    first_total += value * (absent || !patterns.count(pattern) || patterns[pattern].empty()
+                               ? 1 : patterns[pattern].front());
   };
   for (const auto &r : sections["JUNCTIONS"])
     if (!overrides.count(r.fields[0]))
@@ -530,12 +548,21 @@ json inspect(const std::string &filename, const json &settings,
         }
       }
   for (const auto &r : sections["OPTIONS"]) {
-    if (r.fields.size() > 1 && upper(r.fields[0]) == "PATTERN")
+    if (r.fields.size() > 1 && upper(r.fields[0]) == "PATTERN" && patterns.count(r.fields[1]))
       pattern_ref(r, "OPTIONS", r.fields[1]);
     if (r.fields.size() > 2 && upper(r.fields[0]) == "QUALITY" &&
         upper(r.fields[1]) == "TRACE" && !nodes.count(r.fields[2]))
       issue("INPUT.TRACE_REFERENCE", "error", "OPTIONS", r.fields[2],
             r.line_number, "Undefined trace node.");
+  }
+  // Energy-only curves do not constrain hydraulic feasibility. Track them
+  // separately so their defects remain visible without blocking hydraulics.
+  for (auto &finding : findings) {
+    if (finding["code"] == "INPUT.CURVE_ORDER" &&
+        !used_curves.count(finding["element_id"].get<std::string>())) {
+      finding["severity"] = "warning";
+      finding["message"] = "Curve X values are not strictly increasing, but this curve has no hydraulic reference.";
+    }
   }
   for (const auto &p : patterns)
     if (!used_patterns.count(p.first))
@@ -748,6 +775,56 @@ json inspect(const std::string &filename, const json &settings,
                        {"reasons", json::array({e.what()})}};
     profiles["quality"] = profiles["eps"];
   }
+  // Static eligibility is about required hydraulic data, not implementation
+  // coverage. A parser/support limitation must remain visible as an advisory.
+  for (const auto &text : hydro)
+    if (text.find("No reference head/water supply") != std::string::npos ||
+        text.find("No hydraulic nodes") != std::string::npos)
+      issue("INPUT.HYDRAULIC_BOUNDARY", "error", "TOPOLOGY", "", 0,
+            text, nullptr, "model");
+  for (auto it = profiles.begin(); it != profiles.end(); ++it) {
+    for (const auto &message : it.value().value("reasons", json::array())) {
+      const std::string text = message.get<std::string>();
+      const bool already = std::any_of(findings.begin(), findings.end(),
+          [&](const json &f) { return f["message"] == text; });
+      if (already) continue;
+      if (it.key() == "hydraulics" &&
+          (text.find("No reference head/water supply") != std::string::npos ||
+           text.find("No hydraulic nodes") != std::string::npos))
+        issue("INPUT.HYDRAULIC_BOUNDARY", "error", "TOPOLOGY", "", 0,
+              text, nullptr, "model");
+      else
+        issue("SUPPORT.PROFILE_RESTRICTION", "warning", "", "", 0,
+              text, nullptr, it.key());
+    }
+  }
+  for (auto &finding : findings) {
+    const auto section = finding["section"].get<std::string>();
+    const auto code = finding["code"].get<std::string>();
+    if (section == "COORDINATES" || section == "VERTICES" ||
+        section == "QUALITY" || section == "SOURCES" || section == "MIXING" ||
+        section == "ENERGY" || section == "REPORT" ||
+        code == "INPUT.TRACE_REFERENCE" || code == "INPUT.TIME_STATISTIC" ||
+        code == "INPUT.TIME_OPTION" ||
+        (section == "TIMES" && upper(finding["element_id"].get<std::string>()) == "QUALITY")) {
+      if (finding["severity"] == "error") finding["severity"] = "warning";
+    } else if (code == "INPUT.PATTERN_REFERENCE" || section == "PATTERNS" ||
+               section == "CONTROLS" || section == "RULES" || section == "TIMES") {
+      // Missing explicit patterns / malformed time data prevent faithful EPS.
+      // Steady demand import intentionally falls back to constant base demand.
+      finding["scope"] = "eps";
+    }
+  }
+  auto affects = [](const json &finding, const std::string &profile) {
+    const auto scope = finding["scope"].get<std::string>();
+    return scope == "model" ||
+           ("," + scope + ",").find("," + profile + ",") != std::string::npos;
+  };
+  auto input_errors_for = [&](const std::string &profile) {
+    return std::any_of(findings.begin(), findings.end(), [&](const json &f) {
+      return f["severity"] == "error" && affects(f, profile);
+    });
+  };
   size_t errors = 0, warnings = 0;
   for (const auto &f : findings) {
     errors += f["severity"] == "error";
@@ -759,7 +836,7 @@ json inspect(const std::string &filename, const json &settings,
       blocked |= it.value()["status"] == "blocked";
   if (errors)
     for (auto it = profiles.begin(); it != profiles.end(); ++it)
-      if (it.value()["status"] == "static_checks_passed")
+      if (it.value()["status"] == "static_checks_passed" && input_errors_for(it.key()))
         it.value()["status"] = "blocked_by_input_errors";
   uint64_t hash = 14695981039346656037ULL;
   for (unsigned char c : reader.document().raw_text()) {
@@ -854,6 +931,78 @@ json inspect(const std::string &filename, const json &settings,
       if (profile["status"] == "static_checks_passed")
         profile["status"] = "blocked_by_input_errors";
   }
+  // The two mode decisions are the single source of truth for every solver.
+  // No warning or implementation-support profile may become a hard blocker.
+  auto mode_decision = [&](const std::string &name) {
+    json reasons = json::array(), advisories = json::array();
+    for (size_t i = 0; i < report["findings"].size(); ++i) {
+      auto finding = report["findings"][i];
+      finding["finding_index"] = i;
+      const bool relevant = affects(finding, "hydraulics") ||
+                            (name == "eps" && affects(finding, "eps"));
+      if (finding["severity"] == "error" && relevant) reasons.push_back(finding);
+      else if (finding["severity"] != "info") advisories.push_back(finding);
+    }
+    const bool allowed = reasons.empty();
+    return json{{"allowed", allowed}, {"status", allowed ? "allowed" : "blocked"},
+                {"blocking_reasons", reasons}, {"warnings", advisories},
+                {"profile", name == "steady_state" ? "hydraulics" : "eps"},
+                {"configuration_required_before_execution", true}};
+  };
+  json modes = {{"steady_state", mode_decision("steady_state")},
+                {"eps", mode_decision("eps")}};
+  modes["steady_state"]["assessment"] = "no_known_blocking_hydraulic_input_defect";
+  modes["steady_state"]["snapshot_semantics"] = {
+      {"demands", "base demand times first pattern multiplier; missing pattern uses 1"},
+      {"pattern_start_applied", false}, {"time_controls_applied", false},
+      {"boundaries", "initial reservoir/tank heads and initial link statuses"}};
+  modes["eps"]["assessment"] = "hydraulic_input_and_time_data_completeness";
+  json solvers = json::object();
+  for (const std::string name : {"hydraulics", "partition", "flushing", "calibration", "eps", "quality", "tracer", "water_age", "chlorine"}) {
+    const bool transport = name == "quality" || name == "tracer" ||
+                           name == "water_age" || name == "chlorine";
+    solvers[name] = modes[name == "eps" ? "eps" : "steady_state"];
+    auto &entry = solvers[name];
+    entry["required_mode"] = name == "eps" ? "eps" : transport ? "selected_in_configuration" : "steady_state";
+    if (transport) entry["calculation_modes"] = modes;
+    entry["configuration_required_before_execution"] = true;
+    entry["implementation_support_guaranteed"] = false;
+    entry["pending_configuration_checks"] = json::array();
+  }
+  solvers["calibration"]["pending_configuration_checks"] = {
+      "measurement references and values", "calibration parameter selection", "parameter bounds and operating snapshots"};
+  for (const std::string name : {"quality", "tracer", "water_age", "chlorine"})
+    solvers[name]["pending_configuration_checks"] = {
+      "steady/EPS selection; check the selected calculation_modes decision",
+      "quality mode and positive transport timestep when required",
+      "sources, reactions, initial concentrations and boundaries"};
+  solvers["flushing"]["pending_configuration_checks"] = {"hydrant selection and outlet parameters"};
+  solvers["partition"]["pending_configuration_checks"] = {"partition count, constraints and optimization settings"};
+  // Preserve implementation inspections as evidence, but do not present them
+  // as launch permissions or discard their warnings.
+  report["support_inspections"] = report["profiles"];
+  for (auto &inspection : report["support_inspections"]) {
+    if (inspection["status"] == "blocked") inspection["status"] = "restriction_reported";
+    if (inspection["status"] == "blocked_by_input_errors") inspection["status"] = "input_issue_reported";
+  }
+  for (auto it = report["profiles"].begin(); it != report["profiles"].end(); ++it) {
+    it.value()["status"] = solvers[it.key()]["allowed"].get<bool>() ? "static_checks_passed" : "blocked_by_input_errors";
+    it.value()["reasons"] = solvers[it.key()]["blocking_reasons"];
+  }
+  report["eligibility"] = {
+      {"schema_version", 1}, {"policy", "hydraulic_input_and_eps_data_only"},
+      {"basis", "static_input_checks_only"},
+      {"assumption", "suitable_configuration_will_be_supplied"},
+      {"configuration_checked", false}, {"runtime_feasibility_checked", false},
+      {"implementation_support_guaranteed", false},
+      {"input", report["input"]}, {"calculation_modes", modes}, {"solvers", solvers}};
+  bool selected_blocked = false;
+  if (target == "all")
+    selected_blocked = !modes["steady_state"]["allowed"].get<bool>() || !modes["eps"]["allowed"].get<bool>();
+  else
+    selected_blocked = !solvers[target]["allowed"].get<bool>();
+  report["summary"]["selected_target_blocked"] = selected_blocked;
+  report["summary"]["exit_code"] = selected_blocked ? 2 : 0;
   return report;
 }
 } // namespace staci_validation

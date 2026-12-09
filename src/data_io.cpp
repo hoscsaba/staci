@@ -651,7 +651,7 @@ void data_io::save_results(double FolyMenny, double sum_of_inflow, double sum_of
         nlohmann::json results = {{"schema_version", 1}, {"transport_metadata_version", 1}, {"converged", conv_reached},
             {"nodes", nlohmann::json::object()}, {"links", nlohmann::json::object()}};
         for (auto *n : cspok) {
-            results["nodes"][n->Get_nev()] = {{"head_m", n->Get_p() + n->Get_h()},
+            results["nodes"][n->Get_nev()] = {{"head_defined", n->hydraulic_head_defined}, {"head_m", n->Get_p() + n->Get_h()},
                 {"pressure_m", n->Get_p()}, {"demand_m3s", n->DeliveredDemand() / n->Get_dprop("ro")},
                 {"kind", "junction"}};
         }

@@ -1,3 +1,4 @@
+#include "epanet_pattern.h"
 #include "EpanetEmitter.h"
 #include "EpanetValve.h"
 #include "epanet_reader.h"
@@ -248,6 +249,19 @@ std::vector<std::string> EpanetReader::compatibility_problems(bool require_suppl
     // Topology-only consumers still validate all imported elements, but do not
     // need a pressure reference or an initially open route to a water supply.
     if (nodes.empty()) problems.push_back("[TOPOLOGY] No hydraulic nodes were found.");
+    // A source-free component may be retained only with zero external
+    // demand/inflow and no emitter. DEMANDS overrides primary junction demand.
+    std::set<std::string> nonzero, overridden;
+    for (const auto &r : records("DEMANDS")) {
+        if (r.fields.size() < 2) continue;
+        overridden.insert(r.fields[0]);
+        if (std::strtod(r.fields[1].c_str(), nullptr) != 0) nonzero.insert(r.fields[0]);
+    }
+    for (const auto &r : records("JUNCTIONS"))
+        if (r.fields.size() > 2 && !overridden.count(r.fields[0]) &&
+            std::strtod(r.fields[2].c_str(), nullptr) != 0) nonzero.insert(r.fields[0]);
+    for (const auto &r : records("EMITTERS"))
+        if (r.fields.size() > 1 && std::strtod(r.fields[1].c_str(), nullptr) != 0) nonzero.insert(r.fields[0]);
     // Reject physically source-free components. Closed-link isolation is handled
     // by the hydraulic solver with a warning and EPANET-style regularization.
     if (require_supply && problems.empty()) {
@@ -261,7 +275,7 @@ std::vector<std::string> EpanetReader::compatibility_problems(bool require_suppl
                 for (const auto &next : adjacent.at(component[i]))
                     if (visited.insert(next).second) component.push_back(next);
             }
-            if (!supplied) problems.push_back("[TOPOLOGY] Component containing node '" + node.first + "' (" +
+            if (!supplied && std::any_of(component.begin(), component.end(), [&](const std::string &id) { return nonzero.count(id); })) problems.push_back("[TOPOLOGY] Component containing node '" + node.first + "' (" +
                     std::to_string(component.size()) + " nodes) has no reservoir or tank connected even when closed links are included. No reference head/water supply is available.");
         }
     }
@@ -515,7 +529,7 @@ double EpanetReader::pump_power_to_watts(double value) const {
 }
 
 double EpanetReader::first_pattern_multiplier(const std::string &pattern_id) const {
-    if (pattern_id.empty())
+    if (epanet_input::no_pattern(pattern_id, patterns_.count(pattern_id)))
         return 1.0;
     const auto found = patterns_.find(pattern_id);
     if (found == patterns_.end() || found->second.empty())
@@ -536,18 +550,27 @@ void EpanetReader::load_system(std::vector<std::unique_ptr<Csomopont> > &nodes,
     std::map<std::string, std::vector<EpanetDemandComponent> > additional_demands;
     std::map<std::string, EpanetInitialQuality> initial_quality;
 
+    std::set<std::string> status_pump_ids;
+    for (const Record &pump : records("PUMPS"))
+        if (!pump.fields.empty()) status_pump_ids.insert(pump.fields[0]);
     for (const Record &record : records("STATUS")) {
         if (record.fields.size() < 2)
             continue;
         const std::string status = upper(record.fields[1]);
-        if (status == "OPEN" || status == "CLOSED" || status == "ACTIVE")
+        if (status == "OPEN" || status == "CLOSED" || status == "ACTIVE") {
             status_overrides[record.fields[0]] = status;
+            if (status == "OPEN" && status_pump_ids.count(record.fields[0]))
+                setting_overrides[record.fields[0]] = 1.0;
+        }
         else {
             const double setting = number(record, 1, "link setting", -1.0);
             bool pressure_valve=false;
             for(const auto& valve:records("VALVES")) if(valve.fields.size()>4 && valve.fields[0]==record.fields[0]) pressure_valve=upper(valve.fields[4])=="PRV" || upper(valve.fields[4])=="PSV";
-            if (setting >= 0.0 || pressure_valve)
+            if (setting >= 0.0 || pressure_valve) {
                 setting_overrides[record.fields[0]] = setting;
+                if (status_pump_ids.count(record.fields[0]))
+                    status_overrides[record.fields[0]] = setting > 0.0 ? "OPEN" : "CLOSED";
+            }
             else
                 add_warning("STATUS", record.fields[0], record.line_number,
                             "Negative link setting was not applied.");

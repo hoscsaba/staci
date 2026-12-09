@@ -38,4 +38,6 @@ public:
     void SetEpanetHydraulics(double viscosity_multiplier = 1.0) { epanet_hydraulics = true; epanet_viscosity *= viscosity_multiplier; }
     void SetCheckValve(bool value) { check_valve = value; }
     bool IsCheckValve() const { return check_valve; }
+    // Use the same state predicate as f/df when classifying the active graph.
+    bool IsCheckValveClosed(const vector<double> &state) const { return CheckValveClosed(state); }
 };

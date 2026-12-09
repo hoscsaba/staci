@@ -147,7 +147,7 @@ with tempfile.TemporaryDirectory(prefix='staci flushing ') as d:
     nodes.write_text('J1\n')
     for label, before, after in [
         ('closed','120 0 Open','120 0 Closed'),
-        ('minor','120 0 Open','120 3 Open'),
+        ('negative-minor','120 0 Open','120 -3 Open'),
         ('emitter','[END]','[EMITTERS]\nJ1 2\n[END]'),
         ('negative','R1 40','R1 -10'),
     ]:

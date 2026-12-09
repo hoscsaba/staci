@@ -5,6 +5,7 @@ Start with [installation and commands](../README.md) or
 
 | Task | Guide and examples |
 | --- | --- |
+| Static validation and solver eligibility | [Validator and statistics](staci_validate.md) |
 | Hydraulics, EPS, import/export, legacy CLI | [Usage reference](staci_usage.md) |
 | Tracer, water age, chlorine | [JSON controls](quality_control.md), [runnable examples](../examples/quality/README.md) |
 | Tracer interpretation | [Tracer](tracer.md) |
@@ -16,6 +17,8 @@ Start with [installation and commands](../README.md) or
 | JSON formats and path rules | [JSON inputs](json_inputs.md) |
 | Warnings, failure and partial results | [Diagnostics](diagnostics.md) |
 | Tests and release requirements | [Testing](testing.md), [EPANET comparison scope](epanet_reference.md) |
+
+Latest compatibility and test evidence: [2026-12-09 update](epanet_compatibility_update.md).
 
 The Markdown guides are maintained sources. Generate `doc/html/index.html`
 with `doxygen doxygen.config` from the repository root. Dated convergence and

@@ -4,6 +4,14 @@
 
 Commands below assume the repository root as the working directory unless stated otherwise.
 
+## Latest complete local regression (2026-12-09)
+
+The complete macOS Release CTest suite passed **111/111 tests with zero skips**;
+the release gate passed with all **20 mandatory native EPANET reference tests**.
+The optional C++ EPS comparison was enabled and passed as well. See the
+[compatibility update](epanet_compatibility_update.md) for scope, regression
+changes, the public-corpus outcomes and the Budapest EPS comparison.
+
 ## Run the integration tests
 
 The CTest suite includes deterministic, fixed-seed pagmo tests for both
@@ -309,9 +317,17 @@ compares Net1, Net2 and Net2-CL2 across every configured report frame, including
 unchanged chemical tolerances. `epanet_water_age_model` additionally checks tank
 stored-mass dilution, outgoing concentration and isolated-tank reaction.
 
-`epanet_infeasible_valve_diagnostics` checks the three supply/regulation conflicts
-and the `io` power-pump dead end at 0.1 mm and 1e-12 m; expected errors are not
-equivalence passes. `python_cli_adapter` exercises the documented external-call
+`epanet_infeasible_valve_diagnostics` checks valve/pump diagnostics at 0.1 mm
+and 1e-12 m. The isolated `prv_closed_no_upstream_sources` case must report
+`HYDRAULICS.ISOLATED_COMPONENT` and `HYDRAULICS.REGULARIZED_CLOSED_FLOW` as
+warnings, keep the PRV closed, and mark J2/J23/J3 heads as undefined. At the
+default tolerance it must return a numerically converged result with a negative
+pressure warning and no errors. At strict tolerance either convergence or an
+explicit `HYDRAULICS.NONCONVERGENCE` failure is accepted, with matching exit code,
+JSON convergence flag and final diagnostic record. This numerical result does
+not establish physically feasible supply. The two FCV conflicts and the `io`
+power-pump dead end must still fail with their element-specific diagnostics.
+Expected errors and isolated regularized solutions are not equivalence passes. `python_cli_adapter` exercises the documented external-call
 example on steady/EPS success, invalid input and timeout. The separate MATLAB
 CLI adapter regression was run successfully in MATLAB R2026a on macOS, covering
 the same cases and paths with spaces:

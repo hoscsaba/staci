@@ -1202,6 +1202,26 @@ if(BUILD_TESTING)
     add_test(NAME flushing_worked_example
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_flushing_example.py"
                 $<TARGET_FILE:staci_flush> "${PROJECT_SOURCE_DIR}/examples/flushing")
+    set(_event_reference_args)
+    if(STACI_EPANET_LIBRARY)
+        list(APPEND _event_reference_args --library "${STACI_EPANET_LIBRARY}")
+    endif()
+    add_test(NAME epanet_event_timing
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_event_timing.py"
+                --binary $<TARGET_FILE:staci> ${_event_reference_args})
+    set_tests_properties(epanet_event_timing PROPERTIES LABELS "release;regression;hydraulics;epanet;eps" TIMEOUT 120)
+    add_test(NAME rule_numeric_tolerance
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_rule_numeric_tolerance.py"
+                --binary $<TARGET_FILE:staci>)
+    set_tests_properties(rule_numeric_tolerance PROPERTIES LABELS "release;regression;hydraulics;epanet;rules" TIMEOUT 120)
+    add_test(NAME pump_initial_status
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_pump_initial_status.py"
+                --binary $<TARGET_FILE:staci>)
+    set_tests_properties(pump_initial_status PROPERTIES LABELS "release;regression;hydraulics;epanet;pumps" TIMEOUT 120)
+    add_test(NAME valve_control_alias
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_valve_control_alias.py"
+                --binary $<TARGET_FILE:staci>)
+    set_tests_properties(valve_control_alias PROPERTIES LABELS "release;regression;hydraulics;epanet;valves" TIMEOUT 120)
     add_test(NAME isolated_hydraulics
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_isolated_hydraulics.py"
                 --binary $<TARGET_FILE:staci>)

@@ -201,6 +201,7 @@ public:
     string steady_quality_mode;
 
 private:
+    std::vector<int> hydraulic_gauge_nodes_;
     bool van_ini;
     bool quiet_mode = false;
     LoadPurpose load_purpose_ = LoadPurpose::Hydraulics;

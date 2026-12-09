@@ -116,4 +116,39 @@ def main():
         _,frames,_=run(binary,folder,pulse,'eps')
         near(next(f for f in frames if f['time_s']==1800)['nodes']['J']['value'],0.0005)
         near(next(f for f in frames if f['time_s']==5400)['nodes']['J']['value'],0)
+        # A dynamically closed CV leaks numerically into parallel zero-demand
+        # paths. None of that continuation flow may transport tracer.
+        dynamic=folder/'dynamic-cv.inp'
+        dynamic.write_text("""[JUNCTIONS]
+A 100 10
+B 100 0
+C 100 0
+D 100 0
+X 100 0
+[RESERVOIRS]
+R 150
+S 155
+[PIPES]
+P R A 100 150 120 0 OPEN
+AB A B 10 600 120 0 OPEN
+AC A C 10 600 120 0 OPEN
+BD B D 10 600 120 0 OPEN
+CD C D 10 600 120 0 OPEN
+CV D X 1 600 120 0 CV
+[VALVES]
+V X S 600 TCV 0 0
+[STATUS]
+V CLOSED
+[OPTIONS]
+UNITS LPS
+HEADLOSS H-W
+QUALITY TRACE R
+[END]
+""")
+        _,frames,_=run(binary,folder,dynamic,'steady',override='')
+        for name in ('AB','AC','BD','CD','CV','V'):
+            link=frames[-1]['links'][name]
+            assert link['status']=='no_exchange', (name,link)
+            near(link['transport_flow_m3s'],0)
+        near(frames[-1]['nodes']['A']['value'],1)
 if __name__=='__main__': main()

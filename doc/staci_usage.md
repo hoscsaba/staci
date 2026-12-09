@@ -183,6 +183,11 @@ not a request to make the solver accept a nonphysical solution.
 ./build/staci -z network.inp -o results/network
 ```
 
+Simple controls accept both `LINK valve_id ...` and the exporter alias
+`VALVE valve_id ...` (case-insensitive). The alias uses the same OPEN/CLOSED,
+numeric-setting and trigger handling, including daily recurring `AT CLOCKTIME`
+events with AM/PM and `START CLOCKTIME` offsets.
+
 EPS mode reads `Duration`, hydraulic/pattern/report timesteps, pattern start,
 junction demand patterns, demand multiplier, reservoir head patterns, pump
 speed patterns, tank geometry and operating levels, initial link status, and
@@ -723,3 +728,34 @@ unbounded steady ages, initial units and mandatory release checks.
 ## JSON quality controls
 
 Use `staci --quality control.json` with schema 3 for tracer, water age and first-order chlorine steady/EPS runs. See [quality_control.md](quality_control.md) and the runnable [examples](../examples/quality/).
+
+Pump `[STATUS]` entries are applied in input order. A numeric speed sets both
+speed and open/closed state (zero closes). A later `CLOSED` retains the speed
+but keeps the pump stopped; a later `OPEN` resets speed to 1, matching EPANET.
+This applies to imported steady hydraulics and steady/EPS quality and hydraulics.
+
+Numeric RULE premises use EPANET 2.2's tolerance band, converted from 0.001
+input units to the solver's units. With value x, threshold y and tolerance t,
+`BELOW`/`<` means x <= y+t, `ABOVE`/`>` means x >= y-t, `<=` means x <= y-t,
+and `>=` means x >= y+t. Equality uses |x-y| <= t and inequality |x-y| >= t.
+TIME/CLOCKTIME predicates retain exact time ordering and event-crossing semantics.
+
+### EPS event scheduling and tank limits
+
+Hydraulic steps restart at each event, as in EPANET 2.2; they do not return
+immediately to a fixed hydraulic grid. Pattern/report boundaries, timed controls,
+tank-limit events and rule actions can shorten a step. Reporting follows the
+absolute report grid; REPORT START suppresses earlier reports rather than
+shifting that grid. PATTERN START follows native EPANET timestep semantics.
+
+Tank-limit and simple tank-control event times round to the nearest second.
+The volume update uses EPANET's one-second flow allowance, including during
+rule scans, and tank-connected links use its head/flow status tolerances
+(defaults: 0.0005 ft and 0.0001 cfs). These operations work together to avoid
+missing a rounded limit event. Temporarily closed tank links can reopen when
+flow reverses away from the limit. Cylindrical tanks and volume curves share
+the same event/volume handling.
+
+Release regression `epanet_event_timing` checks off-grid events, start offsets,
+filling/draining limits and reopening. When `STACI_EPANET_LIBRARY` is configured,
+it also compares event times and tank levels directly with native EPANET.

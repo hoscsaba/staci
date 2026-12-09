@@ -14,10 +14,10 @@ static int application(int argc, char **argv) {
                  "all|hydraulics|partition|flushing|eps|quality]\n"
                  "  [--config ranges.json] [--output DIRECTORY]\nRead-only "
                  "validation and statistics. No hydraulic/quality simulation.\n"
-                 "Outputs report.json and summary.txt. Without --output, "
+                 "Outputs report.json, eligibility.json and summary.txt. Without --output, "
                  "prints JSON to stdout.\n"
                  "Exit 0: no blocking findings (warnings may exist); 2: "
-                 "invalid/unsupported selected input; 1: I/O/internal error.\n";
+                 "blocking hydraulic input or incomplete EPS data; 1: I/O/internal error.\n";
     return 0;
   }
   if (argc < 2)
@@ -66,6 +66,9 @@ static int application(int argc, char **argv) {
        ++it)
     summary << it.key() << ": " << it.value()["status"].get<std::string>()
             << "\n";
+  for (const std::string mode : {"steady_state", "eps"})
+    summary << mode << ": " << report["eligibility"]["calculation_modes"][mode]["status"].get<std::string>() << "\n";
+  summary << "Eligibility checks input data only; solver support and convergence are not guaranteed.\n";
   for (const auto &f : report["findings"])
     summary << f["severity"].get<std::string>() << " ["
             << f["code"].get<std::string>() << "] "
@@ -76,7 +79,7 @@ static int application(int argc, char **argv) {
   else {
     fs::path dir(output);
     fs::create_directories(dir);
-    for (const auto &name : {"report.json", "summary.txt"}) {
+    for (const auto &name : {"report.json", "summary.txt", "eligibility.json"}) {
       auto path = dir / name;
       if (fs::exists(path) && fs::equivalent(path, filename))
         throw diagnostics::Error("VALIDATE.OUTPUT",
@@ -84,8 +87,12 @@ static int application(int argc, char **argv) {
       std::ofstream file(path);
       if (!file)
         throw std::runtime_error("Cannot write " + path.string());
-      file << (std::string(name) == "report.json" ? report.dump(2) + "\n"
-                                                  : summary.str());
+      if (std::string(name) == "report.json")
+        file << report.dump(2) << '\n';
+      else if (std::string(name) == "eligibility.json")
+        file << report["eligibility"].dump(2) << '\n';
+      else
+        file << summary.str();
       file.close();
       if (!file)
         throw std::runtime_error("Failed writing " + path.string());

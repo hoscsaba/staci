@@ -16,7 +16,7 @@ staci_validate S24_V3.inp --target flushing --config ranges.json --output valida
 ```
 
 Without `--output`, the complete JSON report goes to stdout. With `--output`, the
-program creates `report.json` and `summary.txt`; existing reports at those paths
+program creates `report.json`, `eligibility.json` and `summary.txt`; existing reports at those paths
 are replaced. Normal suite diagnostics are written to `staci-diagnostics.jsonl`
 in the working directory (override with `--diagnostics-file PATH`). Hydraulic
 solver options are rejected. No `.ros`, `.rrs`, or hydraulic result file is created.
@@ -48,23 +48,102 @@ Node and link IDs have separate namespaces. Parallel links, unused hydraulic
 curves/patterns, orphan nodes and suspicious values are advisory findings; real
 parallel pipes and real dead ends are not automatically errors.
 
-`--target` selects blocking compatibility findings, not the statistical content:
+## Two mode decisions for every solver
 
-| Target | V1 scope |
+Eligibility is based only on **hydraulic input validity** and **EPS data
+completeness**, assuming suitable operation configuration will be supplied later.
+Implementation limitations, suspicious engineering values, unused data and parser
+support warnings do not block launch eligibility. They remain visible as warnings.
+The validator cannot prove that a nonlinear hydraulic solution exists without
+running a solver; success means no known blocking input defect, not mathematical
+proof of solvability or a convergence guarantee.
+
+| Target | Decision used |
 | --- | --- |
-| `all` (default) | Reports all profiles; blocks if any checked profile is blocked. |
-| `hydraulics` | Shared steady hydraulic input compatibility, including a physical head reference per component. |
-| `partition` | Shared topology-only input compatibility; no independent source required in each DMA. Does not check a requested partition count or optimization settings. |
-| `flushing` | Existing flushing input inspector; outlet selection and scenario feasibility are not checked. |
-| `eps` | Shared EPS configuration parser plus hydraulic compatibility. Parser warnings about ignored/altered input block the profile; runtime binding and scenario feasibility are not checked. |
-| `quality` | Shared parser for the quality mode selected in the INP; `not_configured` when QUALITY is absent/NONE. Runtime transport binding and feasibility are not checked. |
+| `all` | Both steady-state and EPS decisions must pass. |
+| `hydraulics`, `partition`, `flushing` | Steady-state decision. |
+| `eps` | Steady hydraulic prerequisites plus EPS data completeness. |
+| `quality` | At least the steady-state mode is available; check the selected mode before execution. |
 
-`static_checks_passed` is deliberately not called `valid` or `solvable`. Profiles
-become `blocked_by_input_errors` when general errors invalidate their data. The
-flushing inspector currently returns the first blocking restriction; shared reader
-and additional input findings are accumulated. An unsupported feature is distinct
-from an invalid numeric record. Source-free components can be acceptable for
-pure topology inspection but block hydraulic compatibility.
+A malformed necessary hydraulic record (e.g. unknown pipe endpoint, nonpositive
+diameter, missing required pump curve, invalid units) remains an error. A
+source-free component with nonzero external demand/inflow or an emitter remains
+a hydraulic blocker. Zero-demand islands are advisory. Valid source-free DMA
+partitions are not judged individually: topology checks describe the original INP.
+
+Missing explicit pattern references and invalid required EPS times block **EPS
+only**. Steady demand import can use base demand if a pattern is missing. Missing
+optional default patterns use 1 in both modes. Unknown control objects block EPS;
+unsupported control grammar reported by the implementation inspector is a warning,
+not proof that the hydraulic model itself is unsolvable. Review these warnings:
+the current runtime may reject or ignore unsupported operations.
+
+Quality-specific source/initialization settings, quality timesteps, geometry used
+only for display, energy data and report formatting do not block hydraulic mode
+eligibility. They generate warnings and must be fixed or overridden in the future
+configuration before the relevant operation is run.
+
+### Machine-readable contract
+
+`report.json.eligibility` is also saved separately as `eligibility.json`.
+
+- `policy: "hydraulic_input_and_eps_data_only"` identifies this policy.
+- `calculation_modes.steady_state` and `.eps` are the common decisions.
+- Each decision contains `allowed`, `status`, `blocking_reasons`, and `warnings`.
+  Only relevant errors are blockers. Warnings are never promoted to blockers.
+- Every reason preserves its code, message, source section/line, element ID and
+  `finding_index`. Non-applicable EPS errors can appear among steady advisories;
+  use the mode's `blocking_reasons` rather than the global error count for gating.
+- `solvers` includes `hydraulics`, `partition`, `flushing`, `calibration`, `eps`,
+  `quality`, `tracer`, `water_age` and `chlorine`. These are operation IDs, not
+  necessarily separate executables.
+- `quality`, `tracer`, `water_age` and `chlorine` additionally contain nested
+  `calculation_modes`. Their top-level permission means steady transport may be
+  configured. An EPS operation must check its nested `.eps.allowed` as well.
+- `required_mode`, `configuration_required_before_execution`, and
+  `pending_configuration_checks` describe deferred operation setup.
+- `implementation_support_guaranteed: false` and
+  `runtime_feasibility_checked: false` are explicit: static permission does not
+  mean the installed solver implements every element or will converge.
+
+For example, an explicitly missing demand pattern permits steady calculation but
+blocks EPS. An abbreviated decision is:
+
+```json
+{
+  "calculation_modes": {
+    "steady_state": {"allowed": true, "blocking_reasons": []},
+    "eps": {
+      "allowed": false,
+      "blocking_reasons": [{"code": "INPUT.PATTERN_REFERENCE", "message": "Undefined pattern: missing"}]
+    }
+  }
+}
+```
+
+`profiles` statuses mirror the common decisions. `support_inspections` separately
+preserves implementation inspection evidence, using `restriction_reported` for
+an implementation limitation. This is advisory, never an additional permission
+gate. Missing quality mode/configuration does not block the INP.
+
+Exit 0 means the selected mode prerequisites passed; warnings may remain.
+Exit 2 means a selected prerequisite failed (or CLI/configuration is invalid).
+For `--target all`, incomplete EPS data yields exit 2 even if steady is allowed;
+`--target hydraulics` can then still return 0. Exit 1 denotes I/O/internal failure.
+Reports always include both decisions, regardless of the selected target.
+
+If parsing/CLI/I/O fails before a report is produced, there is no decision. Match
+input identity and process completion: stale output files do not authorize a run.
+
+### Steady-state versus the first EPS interval
+
+Direct `staci -s` import uses base demand times the **first pattern multiplier**,
+the global demand multiplier, initial tank levels, initial source heads and initial
+link statuses. It does not apply `PATTERN START` offsets or execute time controls.
+Thus this is an initial static snapshot, not generally the same as solving the
+first EPS timestep. A defined pattern is used; an absent/missing demand pattern
+falls back to the base demand. The JSON records this in
+`calculation_modes.steady_state.snapshot_semantics`.
 
 ## Diagnostic messages: errors, warnings and information
 
@@ -76,8 +155,10 @@ not an automatically generated repair. The validator never edits the INP.
 
 ### Errors (`error`)
 
-These findings indicate invalid or inconsistent input. Available statistics can
-still be reported, but check `statistics.partial` before using totals.
+These codes identify invalid or inconsistent records. Their severity and scope
+depend on use: non-hydraulic or future-configurable data can be warnings. Read the
+actual finding and mode decision. Available statistics can still be reported;
+check `statistics.partial` before using totals.
 
 | Code | Meaning |
 | --- | --- |
@@ -134,6 +215,7 @@ necessarily mean the input is incorrect.
 | Code | Meaning |
 | --- | --- |
 | `DATA.PARALLEL_LINKS` | Multiple links join the same pair of nodes. This can be intentional; review possible duplicate imports. |
+| `DATA.INACTIVE_QUALITY_TIMESTEP` | Zero quality timestep with no quality mode selected; set a positive timestep when enabling quality. This does not block INP eligibility. |
 | `DATA.UNUSED_PATTERN` | Pattern not referenced by the inputs tracked by this static audit. |
 | `DATA.UNUSED_CURVE` | Curve not referenced by the inputs tracked by this static audit. |
 
@@ -141,15 +223,15 @@ Parallel links and unused definitions are not automatically errors.
 
 ### Finding severity versus module support
 
-Always read both `findings` and `profiles`. A warning is not a guarantee of exit
-code 0: a `SUPPORT.*` warning can accompany a `blocked` module profile and cause
-exit code 2 even when `summary.errors` is zero. A source-free physical component
-also blocks hydraulic compatibility despite its topology finding being a warning.
+Read `findings` and the selected `eligibility.calculation_modes` decision.
+Support warnings do not cause exit 2. Source-free physical components with
+nonzero external demand/inflow or emitters remain hydraulic blockers; zero-demand
+components are advisory.
 
 | Profile status | Meaning |
 | --- | --- |
 | `static_checks_passed` | The implemented static checks passed; hydraulic solvability and runtime feasibility are not certified. |
-| `blocked` | The module's input inspection found a restriction. Read `reasons` and, where present, `parser_warnings`. |
+| `restriction_reported` (support inspection only) | Implementation limitation; advisory, not a launch blocker. |
 | `blocked_by_input_errors` | The profile's checks passed, but general input errors invalidate the data. |
 | `not_configured` | No water-quality mode is selected in the INP; no mode is assumed. |
 
@@ -253,3 +335,64 @@ this validator.
 The mandatory `static_validation` release regression includes the unmodified S24_V3
 closed-valve model, malformed inputs, SI/US conversions, demand categories, time
 parsing and proof that input bytes and hydraulic output files remain untouched.
+
+## Missing demand patterns across applications
+
+A missing optional pattern is not an input error. An undefined `0` pattern ID is
+accepted as the STACI no-pattern placeholder (multiplier 1). If `[PATTERNS]`
+actually defines an ID `0`, its multipliers take precedence. Existing default
+pattern selection is retained; no specified default is silently replaced.
+Steady hydraulics, calibration snapshots, flushing and EPS share this convention.
+Without an applied pattern they use base demands times the global demand
+multiplier; EPS then keeps these demands constant in time. Quality source patterns
+use the same placeholder convention. Statistical first-pattern demand follows it
+as well, including `[DEMANDS]` category overrides.
+
+An explicitly named but undefined demand pattern blocks EPS, where its time
+series is missing. It is advisory for steady-dependent operations, which use
+base demand. `--target` exit status follows the selected mode, not the global
+number of findings.
+
+## Optional tank curves and calculation-specific time settings
+
+In `[TANKS]`, `*` in the optional volume-curve field means no volume curve:
+use cylindrical geometry. The validator and shared EPS parser both accept it;
+a named but undefined curve remains an error. The placeholder is not counted as
+a curve in the statistics.
+
+Time-setting errors apply to EPS/quality, not steady hydraulics, calibration
+snapshots, flushing snapshots or topology partitioning. With QUALITY NONE or an
+absent quality mode, `QUALITY TIMESTEP 0:00` is inactive and yields only
+`DATA.INACTIVE_QUALITY_TIMESTEP` information. It does not block hydraulic EPS or
+future-configured quality eligibility. A future configuration enabling quality
+must supply a positive quality timestep. With quality already enabled, a zero
+quality timestep is a warning: the later quality configuration must supply a
+positive timestep; hydraulic EPS eligibility remains independent of transport. Negative or malformed time values remain
+errors within their applicable scope.
+
+### Default patterns, unused curves and zero-demand islands
+
+An absent default demand pattern from `[OPTIONS] PATTERN` uses a constant
+multiplier of 1, including when a nonempty default ID is specified. This differs
+from an explicit undefined pattern ID on a junction or DEMANDS record, which
+remains `INPUT.PATTERN_REFERENCE` (an EPS-data error, not a steady blocker).
+
+`INPUT.CURVE_ORDER` is an error for hydraulically referenced curves; for curves
+with no hydraulic reference it is a warning. Energy-only curve defects must
+still be reviewed before using energy calculations.
+
+A physically source-free component without demands, injections or emitters
+may be solved using one numerical head gauge per open component. The solver
+emits `HYDRAULICS.UNREFERENCED_COMPONENT`; its hydraulic JSON node records carry
+`head_defined: false`. Numeric heads/pressures on those nodes are arbitrary
+reference values, not physical predictions. Nodes isolated by closed boundary
+links also carry `head_defined: false` and emit `HYDRAULICS.ISOLATED_COMPONENT`.
+The hydraulic solver refreshes isolation and closed-link regularization during
+Newton iterations, including check valves that close dynamically. Reopened
+connections restore `head_defined: true` when a reference head is reachable.
+Repeated identical isolation warnings are suppressed within a solve. Warnings
+can describe an intermediate state; `head_defined` describes the final state.
+Regularized closed-link flows are artificial and do not establish water supply.
+Static eligibility does not guarantee convergence. Linear factorization failure
+or nonlinear nonconvergence remains a runtime error and must not be reported as
+a successful hydraulic result.

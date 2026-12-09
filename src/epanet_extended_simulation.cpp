@@ -1,3 +1,4 @@
+#include "epanet_pattern.h"
 #include "EpanetEmitter.h"
 #include "diagnostics.h"
 #include "epanet_extended_simulation.h"
@@ -173,15 +174,17 @@ public:
 private:
     std::vector<EpanetRule> rules_;
 
-    static bool compare(double actual, RuleRelation relation, double expected,
-                        double tolerance = 0.0) {
+    // Match EPANET 2.2 checkvalue(): its relational operators use a
+    // tolerance band in input units (already converted by the parser).
+    static bool compare_numeric(double actual, RuleRelation relation, double expected,
+                                double tolerance) {
         switch (relation) {
         case RuleRelation::Equal: return std::abs(actual - expected) <= tolerance;
-        case RuleRelation::NotEqual: return std::abs(actual - expected) > tolerance;
-        case RuleRelation::Less: return actual < expected;
-        case RuleRelation::LessEqual: return actual <= expected;
-        case RuleRelation::Greater: return actual > expected;
-        case RuleRelation::GreaterEqual: return actual >= expected;
+        case RuleRelation::NotEqual: return std::abs(actual - expected) >= tolerance;
+        case RuleRelation::Less: return actual <= expected + tolerance;
+        case RuleRelation::LessEqual: return actual <= expected - tolerance;
+        case RuleRelation::Greater: return actual >= expected - tolerance;
+        case RuleRelation::GreaterEqual: return actual >= expected + tolerance;
         }
         return false;
     }
@@ -204,8 +207,15 @@ private:
                 : expected >= first && expected <= last;
             return premise.relation == RuleRelation::Equal ? crossed : !crossed;
         }
-        return compare(static_cast<double>(last), premise.relation,
-                       static_cast<double>(expected), 0.0);
+        // Time predicates retain exact temporal ordering, without the
+        // numerical tolerance band used for hydraulic quantities.
+        switch (premise.relation) {
+        case RuleRelation::Less: return last < expected;
+        case RuleRelation::LessEqual: return last <= expected;
+        case RuleRelation::Greater: return last > expected;
+        case RuleRelation::GreaterEqual: return last >= expected;
+        default: return false;
+        }
     }
 
     static bool evaluate_premise(const RulePremise &premise,
@@ -225,7 +235,7 @@ private:
         }
         double actual = 0.0;
         return numeric_lookup(premise, actual) &&
-               compare(actual, premise.relation, premise.value, premise.tolerance);
+               compare_numeric(actual, premise.relation, premise.value, premise.tolerance);
     }
 
     static bool evaluate_rule(const EpanetRule &rule,
@@ -447,12 +457,14 @@ double tank_level_at_volume(const TankState &tank, double volume_m3) {
 }
 
 double projected_tank_level(const TankState &tank, double elapsed_s) {
-    const double volume = tank_volume_at_level(tank, tank.level_m) +
-        tank.boundary->Get_Q() * elapsed_s;
-    return std::max(tank.min_level_m, std::min(
-        tank.max_level_m, tank.volume_curve.empty()
-            ? tank.level_m + tank.boundary->Get_Q() * elapsed_s / tank.area_m2
-            : tank_level_at_volume(tank, volume)));
+    const double q = tank.boundary->Get_Q();
+    double volume = tank_volume_at_level(tank, tank.level_m) + q * elapsed_s;
+    const double minimum = tank_volume_at_level(tank, tank.min_level_m);
+    const double maximum = tank_volume_at_level(tank, tank.max_level_m);
+    // EPANET tanklevels(): allow one second of flow at a rounded event.
+    if (volume + q >= maximum) volume = maximum;
+    else if (volume - q <= minimum) volume = minimum;
+    return tank_level_at_volume(tank, volume);
 }
 
 std::string csv(const std::string &value) {
@@ -717,7 +729,10 @@ public:
             auto *valve = dynamic_cast<JelleggorbesFojtas *>(link->second);
             if (pump != nullptr) {
                 pump->SetOperatingSpeed(setting.second);
-                link->second->Set_enabled(setting.second > 0.0);
+                // parse_status preserves the last pump action in input order.
+                const auto status = initial_status_.find(setting.first);
+                link->second->Set_enabled(status == initial_status_.end()
+                    ? setting.second > 0.0 : status->second != RuleStatus::Closed);
             } else if (valve != nullptr)
                 valve->SetEpanetTcvSetting(setting.second);
         }
@@ -979,14 +994,10 @@ public:
         system.Set_debug_level(0);
         system.ini();
 
-        long long simulation_step_s = std::gcd(hydraulic_step_s_, pattern_step_s_);
-        simulation_step_s = std::gcd(simulation_step_s, report_step_s_);
-        if (pattern_start_s_ > 0)
-            simulation_step_s = std::gcd(simulation_step_s, pattern_start_s_);
-        if (report_start_s_ > 0)
-            simulation_step_s = std::gcd(simulation_step_s, report_start_s_);
-        if (simulation_step_s <= 0)
-            simulation_step_s = hydraulic_step_s_;
+        // Native EPANET caps Hstep by pattern/report intervals. This is the
+        // maximum step, not an absolute grid; individual events shorten it.
+        const long long simulation_step_s = std::min(
+            hydraulic_step_s_, std::min(pattern_step_s_, report_step_s_));
 
         EpsOutputMetadata output_metadata{
             filename_, duration_s_, hydraulic_step_s_, simulation_step_s,
@@ -1004,12 +1015,22 @@ public:
         std::map<Agelem *, bool> tank_closed_links;
         const std::size_t control_iterations =
             std::max<std::size_t>(1, controls_.size() + 1);
+        double tank_head_tolerance_m = 0.0005 * 0.3048;
+        double tank_flow_tolerance_m3s = 0.0001 * 0.028316846592;
+        for (const auto &record : records("OPTIONS")) {
+            if (record.fields.size() < 2) continue;
+            // EPANET's internal status tolerances are specified in ft/cfs.
+            if (upper(record.fields[0]) == "HTOL")
+                tank_head_tolerance_m = parse_number(record.fields[1], "HTOL") * 0.3048;
+            if (upper(record.fields[0]) == "QTOL")
+                tank_flow_tolerance_m3s = parse_number(record.fields[1], "QTOL") * 0.028316846592;
+        }
         auto settle_tank_link_limits = [&](bool &converged) {
             for (std::size_t pass = 0; pass < system.agelemek.size(); ++pass) {
                 bool constrained_links = false;
                 for (const TankState &tank : tanks) {
-                    const bool at_min = tank.level_m <= tank.min_level_m + 1.0e-10;
-                    const bool at_max = tank.level_m >= tank.max_level_m - 1.0e-10;
+                    const bool at_min = tank.level_m <= tank.min_level_m + tank_head_tolerance_m;
+                    const bool at_max = tank.level_m >= tank.max_level_m - tank_head_tolerance_m;
                     if (!at_min && !at_max) continue;
                     for (Agelem *link : system.agelemek) {
                         if (link->Get_Csp_db() != 2 || !link->Is_enabled() ||
@@ -1020,9 +1041,20 @@ public:
                         const bool to_tank = link->Get_Cspv_Nev() == tank.id;
                         if (!from_tank && !to_tank) continue;
                         const double flow = link->Get_Q();
-                        const bool into_tank = from_tank ? flow < 0.0 : flow > 0.0;
-                        if (!((at_max && into_tank) || (at_min && !into_tank)))
-                            continue;
+                        const double outward_flow = from_tank ? flow : -flow;
+                        Csomopont *tank_node = nodes.at(tank.id);
+                        Csomopont *other = nodes.at(from_tank ? link->Get_Cspv_Nev() : link->Get_Cspe_Nev());
+                        const double dh = tank_node->Get_p() + tank_node->Get_h()
+                            - other->Get_p() - other->Get_h();
+                        // EPANET tankstatus/cvstatus: use head and flow bands,
+                        // retaining the hypothetical CV state inside the band.
+                        const bool cv_closed = dh < -tank_head_tolerance_m ||
+                            outward_flow < -tank_flow_tolerance_m3s;
+                        const bool cv_open = dh > tank_head_tolerance_m &&
+                            outward_flow >= -tank_flow_tolerance_m3s;
+                        const bool pump = is_pump(link);
+                        if (!((at_max && (pump ? to_tank : cv_closed)) ||
+                              (at_min && (pump ? from_tank : cv_open)))) continue;
                         tank_closed_links.emplace(link, link->Is_enabled());
                         link->Set_enabled(false);
                         constrained_links = true;
@@ -1153,9 +1185,13 @@ public:
                 write_transport(transport_frame, time_s); // terminal snapshot, zero duration
                 break;
             }
-            const long long next_grid_s =
-                (time_s / simulation_step_s + 1) * simulation_step_s;
-            long long next_state_s = std::min(next_grid_s, duration_s_);
+            // EPANET starts a fresh hydraulic step after every event; only
+            // pattern and report boundaries remain on their absolute grids.
+            long long next_state_s = std::min(time_s + simulation_step_s, duration_s_);
+            next_state_s = std::min(next_state_s,
+                ((time_s + pattern_start_s_) / pattern_step_s_ + 1) * pattern_step_s_);
+            const long long next_report_s = (time_s / report_step_s_ + 1) * report_step_s_;
+            next_state_s = std::min(next_state_s, next_report_s);
             if (control_.empty() || time_s < input_duration_s_) {
                 if (!control_.empty()) next_state_s = std::min(next_state_s, input_duration_s_);
                 const long long control_event_s = next_time_control_event(time_s);
@@ -1194,7 +1230,7 @@ public:
                 }
                 chemical->advance(static_cast<double>(step_s), flows, external, sources);
             }
-            update_tanks(tanks, static_cast<double>(step_s));
+            update_tanks(tanks, static_cast<double>(step_s), time_s);
             time_s += step_s;
         }
         system.Set_debug_level(previous_debug_level);
@@ -1327,7 +1363,10 @@ public:
                 continue;
             if (auto *pump = dynamic_cast<EpanetPumpConfigurable *>(link->second)) {
                 pump->SetOperatingSpeed(setting.second);
-                link->second->Set_enabled(setting.second > 0.0);
+                // parse_status preserves the last pump action in input order.
+                const auto status = initial_status_.find(setting.first);
+                link->second->Set_enabled(status == initial_status_.end()
+                    ? setting.second > 0.0 : status->second != RuleStatus::Closed);
             } else if (auto *valve = dynamic_cast<JelleggorbesFojtas *>(link->second)) {
                 valve->SetEpanetTcvSetting(setting.second);
             }
@@ -1695,8 +1734,30 @@ private:
     long long input_duration_s_ = 0;
     std::vector<double> quality_flows(Staci &system, const std::vector<Agelem *> &links) {
         std::vector<double> flows;
-        for (auto *link : links) flows.push_back(link->Is_enabled() ? link->Get_Q() : 0.0);
+        std::vector<bool> active;
+        for (auto *link : links) {
+            bool open = link->Is_enabled();
+            if (auto *pipe = dynamic_cast<Cso *>(link)) {
+                auto *a = system.cspok[link->Get_Cspe_Index()];
+                auto *b = system.cspok[link->Get_Cspv_Index()];
+                open = open && !pipe->IsCheckValveClosed({a->Get_p(), b->Get_p(), a->Get_h(), b->Get_h()});
+            }
+            if (auto *pump = dynamic_cast<EpanetPumpConfigurable *>(link))
+                open = open && pump->GetOperatingSpeed() > 0.0;
+            active.push_back(open);
+            flows.push_back(open ? link->Get_Q() : 0.0);
+        }
         if (!tracer_ && !quality_age_ && control_.empty()) return flows;
+        // Regularization leakage can split across parallel paths, so leaf
+        // pruning alone is insufficient. Its total magnitude bounds the
+        // continuation flow that can be sustained solely by closed links.
+        double leakage_budget = 0.0;
+        for (std::size_t i = 0; i < links.size(); ++i)
+            if (!active[i]) leakage_budget += std::abs(links[i]->Get_Q());
+        leakage_budget = std::min(leakage_budget, 1.0e-8); // at most 0.00001 L/s
+        if (leakage_budget > 0.0)
+            for (double &flow : flows)
+                if (std::abs(flow) <= leakage_budget) flow = 0.0;
         // Closed-valve penalty flow also appears in adjacent dead-end pipes.
         // Prune zero-demand leaves: continuity requires exactly zero physical
         // flow there. Reservoir/tank boundaries and consuming nodes are kept.
@@ -1709,7 +1770,7 @@ private:
         for (const auto &t : tank_definitions_) boundary.at(index.at(t.id)) = true;
         for (std::size_t i = 0; i < links.size(); ++i) {
             from[i] = index.at(links[i]->Get_Cspe_Nev()); to[i] = index.at(links[i]->Get_Cspv_Nev());
-            if (!links[i]->Is_enabled()) { removed[i] = true; continue; }
+            if (!active[i]) { removed[i] = true; continue; }
             incident[from[i]].push_back(i); incident[to[i]].push_back(i);
             ++degree[from[i]]; ++degree[to[i]];
         }
@@ -1746,7 +1807,7 @@ private:
         for (const auto &entry : chemical_sources_) {
             if (!nodes.count(entry.first) || !std::isfinite(entry.second.strength_si) || entry.second.strength_si < 0.0)
                 throw diagnostics::Error("QUALITY.SOURCE", "Invalid quality source at node '" + entry.first + "'.", diagnostics::input_error);
-            if (!entry.second.pattern_id.empty()) {
+            if (!epanet_input::no_pattern(entry.second.pattern_id, patterns_.count(entry.second.pattern_id))) {
                 const auto pattern = patterns_.find(entry.second.pattern_id);
                 if (pattern == patterns_.end() || std::any_of(pattern->second.begin(), pattern->second.end(), [](double v){return !std::isfinite(v) || v < 0.0;}))
                     throw diagnostics::Error("QUALITY.SOURCE_PATTERN", "Invalid quality source pattern at node '" + entry.first + "'.", diagnostics::input_error);
@@ -2079,7 +2140,7 @@ private:
             std::vector<std::pair<double, double> > volume_curve;
             const std::string curve_id = record.fields.size() > 7
                 ? record.fields[7] : "";
-            if (!curve_id.empty()) {
+            if (!curve_id.empty() && curve_id != "*") {
                 for (const Record &curve_record : records("CURVES")) {
                     if (curve_record.fields.size() >= 3 &&
                         curve_record.fields[0] == curve_id) {
@@ -2138,7 +2199,10 @@ private:
         for (const TankState &tank : tank_definitions_)
             tank_ids.insert(tank.id);
         for (const Record &record : records("CONTROLS")) {
-            if (record.fields.size() < 5 || upper(record.fields[0]) != "LINK") {
+            // Some INP exporters use VALVE in place of the generic LINK
+            // keyword. Both use the same action and event scheduling path.
+            const std::string object = record.fields.empty() ? "" : upper(record.fields[0]);
+            if (record.fields.size() < 5 || (object != "LINK" && object != "VALVE")) {
                 warn("CONTROLS", record.fields.size() > 1 ? record.fields[1] : "",
                      record.line_number, "Invalid simple control syntax; control was ignored.");
                 continue;
@@ -2424,12 +2488,18 @@ private:
     }
 
     void parse_status() {
+        std::set<std::string> pump_ids;
+        for (const Record &pump : records("PUMPS"))
+            if (!pump.fields.empty()) pump_ids.insert(pump.fields[0]);
         for (const Record &record : records("STATUS")) {
             if (record.fields.size() < 2)
                 continue;
             const std::string status = upper(record.fields[1]);
-            if (status == "OPEN")
+            if (status == "OPEN") {
                 initial_status_[record.fields[0]] = RuleStatus::Open;
+                // EPANET OPEN resets a pump to unit speed; CLOSED retains it.
+                if (pump_ids.count(record.fields[0])) initial_settings_[record.fields[0]] = 1.0;
+            }
             else if (status == "CLOSED")
                 initial_status_[record.fields[0]] = RuleStatus::Closed;
             else if (status == "ACTIVE")
@@ -2439,14 +2509,18 @@ private:
                 if (setting < 0.0 && !pressure_valve_setting(record.fields[0]))
                     warn("STATUS", record.fields[0], record.line_number,
                          "Negative link settings are not supported.");
-                else
+                else {
                     initial_settings_[record.fields[0]] = setting;
+                    if (pump_ids.count(record.fields[0]))
+                        initial_status_[record.fields[0]] = setting > 0.0
+                            ? RuleStatus::Open : RuleStatus::Closed;
+                }
             }
         }
     }
 
     double pattern_value(const std::string &pattern_id, long long time_s) {
-        if (pattern_id.empty())
+        if (epanet_input::no_pattern(pattern_id, patterns_.count(pattern_id)))
             return 1.0;
         const auto found = patterns_.find(pattern_id);
         if (found == patterns_.end() || found->second.empty()) {
@@ -2568,15 +2642,18 @@ private:
                          const std::map<std::string, Csomopont *> &nodes,
                          const std::vector<TankState> &tanks,
                          long long time_s, long long candidate_time_s) {
+        std::vector<TankState> projected_tanks = tanks;
+        long long projected_time_s = time_s;
         long long previous_check_s = time_s + 1;
         long long check_s = std::min(
             (time_s / rule_step_s_ + 1) * rule_step_s_, candidate_time_s);
         while (check_s > time_s && check_s <= candidate_time_s) {
             std::map<std::string, double> projected_levels;
-            for (const TankState &tank : tanks) {
-                projected_levels[tank.id] = projected_tank_level(
-                    tank, static_cast<double>(check_s - time_s));
+            for (TankState &tank : projected_tanks) {
+                tank.level_m = projected_tank_level(tank, static_cast<double>(check_s - projected_time_s));
+                projected_levels[tank.id] = tank.level_m;
             }
+            projected_time_s = check_s;
 
             const EpanetRuleEngine::NumericLookup numeric_lookup =
                 [&](const RulePremise &premise, double &value) -> bool {
@@ -2745,11 +2822,9 @@ private:
                 const double dt = (tank.volume_curve.empty() ? tank.area_m2 * (level - tank.level_m)
                     : tank_volume_at_level(tank, level) - volume) / q;
                 if (dt > 0.0) {
-                    // Rounding to nearest can place the event just before the
-                    // tank reaches its limit. The remaining fractional second
-                    // is then lost at the next event check, delaying the
-                    // hydraulic status change until the next full time step.
-                    const long long seconds = static_cast<long long>(std::ceil(dt - 1.0e-9));
+                    // Paired with EPANET's one-second volume allowance and
+                    // tank status head tolerance (not an exact-level test).
+                    const long long seconds = static_cast<long long>(std::floor(dt + 0.5));
                     if (seconds > 0) next_s = std::min(next_s, time_s + seconds);
                 }
             };
@@ -2842,28 +2917,22 @@ private:
         return false;
     }
 
-    void update_tanks(std::vector<TankState> &tanks, double step_s) {
-        for (TankState &tank : tanks) {
-            const double next_volume = tank_volume_at_level(tank, tank.level_m) +
-                tank.boundary->Get_Q() * step_s;
-            const double next = tank.volume_curve.empty()
-                ? tank.level_m + tank.boundary->Get_Q() * step_s / tank.area_m2
-                : tank_level_at_volume(tank, next_volume);
-            if (next < tank.min_level_m) {
-                tank.level_m = tank.min_level_m;
-                warn("TANKS", tank.id, 0, "Minimum level reached; level was clamped.");
-            } else if (next > tank.max_level_m) {
-                tank.level_m = tank.max_level_m;
-                warn("TANKS", tank.id, 0, "Maximum level reached; level was clamped.");
-            } else {
-                tank.level_m = next;
-            }
+    void update_tanks(std::vector<TankState> &tanks, double step_s, long long start_s) {
+        // Match the successive tanklevels() calls made by native ruletimestep.
+        double elapsed = 0.0;
+        while (elapsed < step_s) {
+            const double dt = rule_engine_.empty() ? step_s - elapsed :
+                std::min(step_s - elapsed, static_cast<double>(rule_step_s_ -
+                    ((start_s + static_cast<long long>(elapsed)) % rule_step_s_)));
+            for (TankState &tank : tanks)
+                tank.level_m = projected_tank_level(tank, dt);
+            elapsed += dt;
         }
     }
 
     bool should_report(long long time_s) const {
         return time_s >= report_start_s_ &&
-               (time_s - report_start_s_) % report_step_s_ == 0;
+               time_s % report_step_s_ == 0;
     }
 
     static bool is_pump(Agelem *link) {

@@ -1,3 +1,4 @@
+#include "epanet_pattern.h"
 #include "diagnostics.h"
 #include "flushing.h"
 #include "HydrantOutlet.h"
@@ -261,9 +262,14 @@ Input inspect(const fs::path &path) {
             "Unknown pipe endpoint: " + row[0]);
     require(number(row[3]) > 0 && number(row[4]) > 0 && number(row[5]) > 0,
             "Invalid pipe geometry/roughness: " + row[0]);
-    require(row.size() <= 8 && (row.size() < 7 || number(row[6]) == 0) &&
-                (row.size() < 8 || upper(row[7]) == "OPEN" || upper(row[7]) == "CLOSED"),
-            "Nonzero minor loss or unsupported pipe status: " + row[0]);
+    require(row.size() <= 8, "Too many pipe fields: " + row[0]);
+    require(row.size() < 7 || number(row[6]) >= 0,
+            "Negative pipe minor-loss coefficient: " + row[0]);
+    require(row.size() < 8 || upper(row[7]) == "OPEN" ||
+                upper(row[7]) == "CLOSED" || upper(row[7]) == "CV",
+            "Unsupported pipe status: " + row[0]);
+    // The shared importer preserves minor losses and CV orientation; the
+    // hydraulic active-set solver determines whether the check valve closes.
   }
   for (const auto &row : r["PUMPS"]) {
     in.pumps.insert(row[0]);
@@ -332,8 +338,8 @@ Input inspect(const fs::path &path) {
       in.density = 1000 * number(row[2]);
     }
     if (key == "VISCOSITY")
-      require(row.size() == 2 && number(row[1]) == 1,
-              "Non-default viscosity is not represented by STACI importer");
+      require(row.size() == 2 && number(row[1]) > 0,
+              "Viscosity must be a positive finite number");
     if (key == "DEMAND" && row.size() > 1 && upper(row[1]) == "MODEL")
       require(row.size() == 3 && upper(row[2]) == "DDA",
               "Pressure-dependent customer demands are not supported");
@@ -363,7 +369,8 @@ Input inspect(const fs::path &path) {
   for (const auto &row : r["PATTERNS"])
     patterns.insert(row[0]);
   auto require_pattern = [&](const std::string &id) {
-    require(patterns.count(id), "Unknown pattern: " + id);
+    require(epanet_input::no_pattern(id, patterns.count(id)) || patterns.count(id),
+            "Unknown pattern: " + id);
   };
   for (const auto &row : r["JUNCTIONS"])
     if (row.size() > 3)

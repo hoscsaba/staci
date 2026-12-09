@@ -26,6 +26,8 @@ struct EpanetInitialQuality
 class Csomopont
 {
 public:
+    bool hydraulic_head_defined = true; // False for source-free zero-demand components.
+
     /// Bemen� �gak nyilv�ntart�sa
     std::vector<int> ag_be;
     /// Kimen� �gak nyilv�ntart�sa

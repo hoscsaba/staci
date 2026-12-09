@@ -258,10 +258,16 @@ The selected hydrant must still have an enabled supply path. Regularization
 does not turn an isolated node into a viable flushing outlet. Negative pressure,
 failed residual checks and nonconvergence still invalidate a flushing result.
 
-Other valve types, pre-existing `[EMITTERS]`, check-valve pipes, nonzero pipe
-minor losses, pump speed/pattern settings, and pressure-dependent demands are
+Pipe minor-loss coefficients (nonnegative) and check-valve pipes (`CV`) are
+supported through the shared hydraulic importer and solver. CV flow is permitted
+only from the first endpoint to the second; reverse pressure closes the valve.
+Both properties are preserved in exported scenario INP files.
+
+Other valve types, pre-existing `[EMITTERS]`, pump speed/pattern settings, and pressure-dependent demands are
 still rejected. H-W and D-W headloss are supported
-with positive roughness; non-default viscosity is rejected. Models requiring
+with positive roughness. Positive finite viscosity settings are supported through
+the shared importer, preserved in exported INP files, and used in D-W friction
+calculations; zero, negative and non-finite settings are rejected. Models requiring
 these features need additional flushing-specific support before use here.
 
 Exit codes: `0` all scenarios valid; `1` calculation/baseline failure;
@@ -284,3 +290,8 @@ ctest --test-dir build --output-on-failure
 # Run only the standard flushing regressions and worked example:
 ctest --test-dir build -R flushing --output-on-failure
 ```
+
+Missing optional patterns and undefined `0` placeholders use multiplier 1,
+including the default pattern option. A real pattern named `0` is applied normally.
+Other explicitly referenced but undefined pattern IDs remain input errors.
+Base demands still include the global demand multiplier.

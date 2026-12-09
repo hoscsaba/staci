@@ -122,4 +122,69 @@ with tempfile.TemporaryDirectory(prefix='staci valve flushing ') as temp:
         if row['valve_id'] == 'T':
             assert row['status'] == 'CLOSED'
             assert abs(float(row['flow_m3s'])) < 1e-12
+    # Pipe minor losses must affect the solution, and CV pipes must retain
+    # their direction in both the solver and exported scenario networks.
+    pipe_model = """[JUNCTIONS]
+J 0 0
+[RESERVOIRS]
+R 60
+[PIPES]
+Feed R J 100 100 120 0 Open
+Test R J 100 100 120 0 Open
+[OPTIONS]
+UNITS LPS
+HEADLOSS H-W
+TRIALS 200
+[END]
+"""
+    plain, _ = run('pipe-plain', ('J',), text=pipe_model)
+    lossy_text = pipe_model.replace('Test R J 100 100 120 0 Open',
+                                   'Test R J 100 100 120 40 CV')
+    lossy, _ = run('pipe-loss-cv', ('J',), text=lossy_text)
+    def pipe_flow(out, pipe):
+        return float(next(r for r in rows(out, 'scenario_pipes.csv')
+                          if r['pipe_id'] == pipe)['flow_m3s'])
+    assert 0 < pipe_flow(lossy, 'Test') < pipe_flow(plain, 'Test')
+    assert float(rows(lossy, 'scenarios.csv')[0]['flow_m3s']) < float(rows(plain, 'scenarios.csv')[0]['flow_m3s'])
+    for exported in (lossy / 'networks').glob('*.inp'):
+        assert 'Test R J 100 100 120 40 CV' in exported.read_text()
+    reversed_text = lossy_text.replace('Test R J', 'Test J R')
+    reversed_cv, _ = run('pipe-reversed-cv', ('J',), text=reversed_text)
+    assert abs(pipe_flow(reversed_cv, 'Test')) < 1e-10
+    assert pipe_flow(reversed_cv, 'Feed') > 0
+    reverse_open, _ = run('pipe-reversed-open', ('J',),
+                         text=reversed_text.replace('40 CV', '40 Open'))
+    assert pipe_flow(reverse_open, 'Test') < 0
+    run('pipe-negative-loss', ('J',),
+        text=pipe_model.replace('120 0 Open', '120 -1 Open'), expected=2)
+    run('pipe-invalid-status', ('J',),
+        text=pipe_model.replace('120 0 Open', '120 0 INVALID'), expected=2)
+    # Reuse the shared D-W viscosity implementation; never normalize the input
+    # to 1 just to pass the flushing inspector.
+    dw = pipe_model.replace('HEADLOSS H-W', 'HEADLOSS D-W').replace('100 100 120', '100 100 0.1')
+    viscosity_flows = []
+    for label, viscosity in [('model', '0.982157860636364'), ('high', '10')]:
+        text = dw.replace('[END]', 'VISCOSITY ' + viscosity + '\n[END]')
+        out, _ = run('viscosity-' + label, ('J',), text=text)
+        viscosity_flows.append(float(rows(out, 'scenarios.csv')[0]['flow_m3s']))
+        assert (out / 'work/network.inp').read_text() == text
+        exports = list((out / 'networks').glob('*.inp'))
+        assert exports
+        for export in exports:
+            assert 'VISCOSITY ' + viscosity in export.read_text()
+    assert 0 < viscosity_flows[1] < viscosity_flows[0]
+    for label, value in [('zero', '0'), ('negative', '-1'), ('nan', 'NaN'), ('infinity', 'inf')]:
+        run('viscosity-invalid-' + label, ('J',),
+            text=dw.replace('[END]', 'VISCOSITY ' + value + '\n[END]'), expected=2)
+    # Constant demand and default-pattern placeholders use the same semantics
+    # as the steady importer. An explicitly defined pattern named 0 still works.
+    constant = pipe_model.replace('J 0 0', 'J 0 1').replace('[END]', 'PATTERN 0\nDEMAND MULTIPLIER 2\n[END]')
+    const_out, _ = run('constant-demand', ('J',), text=constant)
+    zero_out, _ = run('zero-pattern', ('J',), text=constant.replace('J 0 1', 'J 0 1 0'))
+    const_flow = float(rows(const_out, 'scenarios.csv')[0]['flow_m3s'])
+    assert math.isclose(const_flow, float(rows(zero_out, 'scenarios.csv')[0]['flow_m3s']), rel_tol=1e-10)
+    defined_zero = constant.replace('[END]', '[PATTERNS]\n0 3\n[END]')
+    defined_out, _ = run('defined-zero-pattern', ('J',), text=defined_zero)
+    assert float(rows(defined_out, 'scenarios.csv')[0]['flow_m3s']) < const_flow
+    run('undefined-named-pattern', ('J',), text=constant.replace('PATTERN 0', 'PATTERN missing'), expected=2)
 print('Flushing valve checks passed')
