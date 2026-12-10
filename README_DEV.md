@@ -24,7 +24,9 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-Enable `STACI_BUILD_OPTIMIZERS=ON` for all four applications. MATLAB is optional:
+The minimal build provides `staci`, `staci_flush`, `staci_validate` and
+`staci_quality_validate`. Enable `STACI_BUILD_OPTIMIZERS=ON` to add
+`staci_split` and `staci_calibrate`, giving all six executables. MATLAB is optional:
 `STACI_BUILD_MATLAB_MEX=ON` requires an installed MATLAB and compatible compiler.
 For a multi-configuration generator use `cmake --build build --config Release`
 and binaries in `build/Release/`. Installed binaries retain external shared
@@ -35,7 +37,12 @@ library dependencies; package these or provision them on the target machine.
 | `src/Staci.cpp`, `include/staci/Staci.h` | Hydraulic assembly, nonlinear solve, CLI operations |
 | `src/epanet_reader.cpp`, `epanet_writer.cpp` | EPANET import/export and SI conversion |
 | `src/epanet_extended_simulation.cpp` | EPS events, controls, tank levels, quality configuration |
-| `src/epanet_water_age.cpp` | Transient age and chemical transport |
+| `src/epanet_water_age.cpp`, `src/epanet_steady_quality.cpp` | Legacy scalar transient/stationary quality |
+| `src/quality_general.cpp`, `include/staci/quality_general.h` | Schema-4 compiler, general transport and validation/run entry points |
+| `src/quality_reaction_model.cpp`, `include/staci/quality_reaction_model.h` | Runtime expressions, dimensional checks and coupled reactions |
+| `src/quality_equilibrium.inc` | Direct stationary multispecies solve and adaptive refinement |
+| `src/quality_chain_contraction.inc` | Internal series-pipe contraction and original-element reconstruction |
+| `src/validation.cpp`, `src/staci_validate.cpp` | Static INP audit, statistics and solver eligibility |
 | `src/diagnostics.cpp` | Shared CLI error boundary and JSONL logging |
 | `include/staci/StaciSession.h` | In-memory C++ facade |
 | `matlab/` | MEX dispatcher and `StaciModel` handle class |
@@ -54,18 +61,26 @@ separate input/configuration copies.
 |---|---|---|
 | `staci` | `-s network.inp` | `network.inp.hydraulics.json`, legacy `.ros/.rps/.rrs` files |
 | `staci` EPS | `--epanet-eps network.inp -o result` | `result.meta.json`, `result-{nodes,links,tanks,summary}.csv`, optional `result.h5` |
-| `staci` JSON quality | `--quality control.json` (schema 3) | `output_folder/run.json`, `result-quality.jsonl`, CSV and optional EPS HDF5 |
+| `staci` general quality | `--quality control.json` (schema 4, recommended) | `output_folder/run.json`, `result-quality.jsonl`, equilibrium mesh checkpoints where applicable |
+| `staci` legacy JSON quality | `--quality control.json` (schema 3) | `output_folder/run.json`, `result-quality.jsonl`, CSV and optional EPS HDF5 |
+| `staci_validate` | `network.inp --output audit` | `report.json`, `eligibility.json`, `summary.txt`; no simulation |
+| `staci_quality_validate` | `control.json --json` (schema 4) | JSON audit on stdout; no simulation |
 | `staci` steady quality | `--steady-quality network.inp -o result` | `result-steady-{nodes,links,summary}.csv` |
 | `staci_split` | `--settings FILE.xml` or `FILE.json`; default `staci_split_settings.xml` then `.json`; optional `--seed N` | `membership.txt` and configured logs |
 | `staci_calibrate` | `--settings FILE.xml` or `FILE.json`; default `staci_calibrate_settings.xml` then `.json`; optional `--seed N` | Configured logs, fitted diameter table and history files |
 | `staci_flush` | See `staci_flush --help` and [flushing API](doc/flushing.md) for plan/options | Plan/scenario results and diagnostics |
 
-All four applications accept `--diagnostics-file /absolute/path/errors.jsonl`.
-Otherwise `STACI_DIAGNOSTICS_FILE` supplies the path, falling back to
+The four simulation applications and `staci_validate` accept
+`--diagnostics-file /absolute/path/errors.jsonl`. The separate
+`staci_quality_validate` is an exception: it writes a JSON audit to stdout,
+returns 0 for valid or 2 for invalid input, and does not emit JSONL run events.
+Do not pass `--diagnostics-file` to it or require a `run_end` record from it.
+For programs using the shared diagnostics protocol, omitting the option uses
+`STACI_DIAGNOSTICS_FILE`, falling back to
 `staci-diagnostics.jsonl` in the working directory. The log is appended to;
 parallel writes are locked. Records can interleave, so group by `run_id`.
 A fresh per-job log is simplest for services. Keep console output in a separate
-file: stdout is human-oriented and is not a stable result protocol.
+file: simulation stdout is human-oriented and is not a stable result protocol.
 
 ```sh
 /opt/staci/bin/staci --diagnostics-file /srv/jobs/123/diagnostics.jsonl \
@@ -103,46 +118,102 @@ the aggregate report has one scenario row, while `scenario_hydrants.csv` holds
 individual outlet values. See the [flushing output contract](doc/flushing.md)
 for aggregate pressure/flow semantics and route diagnostics.
 
-## Schema-3 quality integration
+## Shared quality controls (schema 4)
 
-Use `staci --quality control.json` for tracer, water age and first-order chlorine.
-The [control reference](doc/quality_control.md) defines required fields, source
-semantics and units; [runnable examples](examples/quality/README.md) cover six modes.
-Use a separate output directory per job. Quality paths are relative to the control
-file; optimizer settings remain relative to the process working directory.
+Use `staci --quality control.json` for tracer, water age, chlorine and
+user-defined multispecies models. All use the same schema-4 model, boundary and
+solver structure; the named scalar cases require one species. The
+[control and numerical method reference](doc/quality_general.md) defines fields,
+units, reactions and restrictions. The [eight runnable examples](examples/quality/multispecies/README.md)
+cover EPS and direct equilibrium for all four case types. Only the INP and one
+control JSON are required; paths resolve relative to the control file, not the
+worker's current directory. Give each job a separate output directory.
+
+| `mode` | Hydraulic forcing | Quality calculation |
+|---|---|---|
+| `eps` | Hydraulic event sequence | Transient evolution to `tmax_s` |
+| `steady` | Frozen initial hydraulic state | Transient evolution to `tmax_s`, not equilibrium |
+| `equilibrium` | Frozen initial hydraulic state | Direct stationary balances; `tmax_s: 0` |
+
+Species are declared in `model.species`; `model.reactions` supplies exactly one
+RHS expression per species, including `"0"` for a passive species. Parameters
+carry units; reusable rates and conservative water–film exchanges are supported.
+Expressions are parsed and dimensionally checked, not executed as user code.
+Species can occupy water or biofilm volume. Advection and axial dispersion can
+be switched independently. See the control reference for permitted expressions,
+consistent concentration scales, tank behavior and boundary restrictions.
+
+Omit `solver` or use `"solver": {}` for the recommended automatic settings.
+Adaptive pipe resolution is **on by default**, also when other solver options
+are provided. Transients use coupled temporal error control and adaptive reaction
+integration; equilibrium uses spatial refinement without physical time stepping.
+Optional `absolute_tolerance` on each species is in its declared unit. Defaults
+include 0.1 percentage points for tracer, 60 s for age and 0.001 mg/L for chlorine.
+These are local tolerances and refinement indicators, not global error bounds.
+The validator reports resolved settings; completed `run.json` records
+`resolved_accuracy`. Explicit numerical options override defaults as described
+in the [accuracy settings](doc/quality_general.md#simple-accuracy-settings-optional-per-species-absolute-tolerances).
+Use `solver.spatial_adaptation: false` only when a fixed grid is intended.
+
+A worker can validate and execute an existing control without changing its schema:
 
 ```python
 import json
 import subprocess
 from pathlib import Path
 
-job = Path("/absolute/path/job")  # contains network.inp
-control = {"schema_version": 3, "inp_name": "network.inp",
-           "case_type": "tracer", "mode": "eps", "source_node": "J1",
-           "tmax_s": 7200, "dt_s": 60, "output_folder": "results"}
-(job / "quality.json").write_text(json.dumps(control), encoding="utf-8")
+job = Path("/absolute/path/job")  # contains network.inp and quality.json
+control = job / "quality.json"
+audit = subprocess.run(
+    ["/opt/staci/bin/staci_quality_validate", str(control), "--json"],
+    cwd=job, capture_output=True, text=True, timeout=60)
+if audit.returncode != 0:
+    raise RuntimeError(audit.stdout or audit.stderr)
+validation = json.loads(audit.stdout)
+if not validation["valid"]:
+    raise ValueError(validation)
 completed = subprocess.run(
-    ["/absolute/path/staci", "--quality", str(job / "quality.json"),
+    ["/opt/staci/bin/staci", "--quality", str(control),
      "--diagnostics-file", str(job / "diagnostics.jsonl")],
     cwd=job, capture_output=True, text=True, timeout=300)
 # Check returncode and matching diagnostics run_end before accepting results.
-# Exit 3 means partial; preserve output and expose the reason to the caller.
+# A static audit does not establish hydraulic or quality convergence.
 ```
 
 The existing Python/MATLAB hydraulic CLI adapters do not automatically expose
-this new control interface; invoke it explicitly as above. Parse the quality
-JSONL metadata instead of inferring units from a filename: schema-3 tracer is
-percent, legacy INP TRACE is a fraction, age is seconds, chlorine is kg/m3.
-Keep node/link statuses alongside values. `initial_value_retained` is not a unique
-steady solution; `unbounded_age` is JSON null/CSV NaN, not zero. Do not treat
-regularized closed-link hydraulic flow as real transport flow.
+these controls; invoke the quality CLI explicitly. Schema-4 output concentrations
+retain the declared species units. Read JSONL metadata and statuses rather than
+inferring units from filenames. Pipe contraction is internal: output reconstructs
+the original network elements. Equilibrium frames have `state_kind: "equilibrium"`
+and `time_s: 0`; this is a stationary state label, not the initial condition.
+Inspect convergence and unresolved spatial-limit warnings in addition to the
+process result. Nonlinear equilibrium need not be unique or dynamically stable.
 
-`include/staci/quality_model.h` contains the shared definition and steady/EPS
-adapters; `quality_reactions.h` contains the signed first-order reaction law.
-The current backend supports one bulk scalar. Multiple interacting species,
-wall states and nonlinear biofilm models need a suitable backend; the descriptor
-alone does not implement them. Schema 1/2 advanced controls remain on
-PSToolboxReactRunner. Legacy SPR and StaciSession age paths remain separate.
+### Legacy compatibility
+
+[Schema 3](doc/quality_control.md) retains the scalar parcel transport and steady
+linear-balance backend, its existing controls and output units. Schema-3 tracer
+is percent, legacy INP TRACE is a fraction, age is seconds, and chlorine is kg/m³.
+It is not silently upgraded to schema 4. The standalone quality validator accepts
+schema 4 only. Schema 1/2 advanced controls remain on PSToolboxReactRunner;
+legacy SPR and StaciSession age paths also remain separate.
+
+The [legacy GUI field specification](doc/quality_gui_integration.md) and
+[six GUI templates](examples/gui-quality/README.md) document schema 3; use the
+schema-4 reference for new multispecies integrations. Keep status flags alongside
+values: `initial_value_retained` is not a unique steady solution; `unbounded_age`
+is JSON null/CSV NaN, not zero. Regularized closed-link hydraulic flow is not a
+physical supply or transport path.
+
+## Static INP validation
+
+`staci_validate` reports geometry, connectivity, demand and other statistics
+without running hydraulics or quality. Its `eligibility.json` distinguishes
+steady-state and EPS readiness and lists solver-specific blocking reasons.
+Warnings alone do not reject an input. Missing later-stage job configuration is
+not evidence that an INP cannot be used. Applications must still check numerical
+convergence, physical validity and their own required configuration at runtime.
+See the [validation contract](doc/staci_validate.md).
 
 ## Completion and errors
 
@@ -219,8 +290,9 @@ Its own command-line exit code is 0 only for success; the JSON `exit_code` retai
 the solver's actual code, including 3 for partial output.
 
 Read EPS CSV with `csv.DictReader` or pandas; HDF5 consumers can use h5py. Output
-fields carry SI units: head/level m, flow m³/s, velocity m/s, age s, chemical
-concentration kg/m³. **1 mg/L = 0.001 kg/m³.** Missing quality quantities may be
+hydraulic fields carry SI units: head/level m, flow m³/s and velocity m/s.
+Legacy quality uses age s and chemical concentration kg/m³; schema-4 quality
+retains each species' declared unit. **1 mg/L = 0.001 kg/m³.** Missing quality quantities may be
 `nan` in CSV; consult metadata before displaying them.
 
 ## Web application / remote calls
@@ -335,22 +407,48 @@ The [package audit](doc/package_validation.md) records the validated build optio
 CTest/portable/MATLAB results and installation checks. The optional MEX interface
 was built and tested, in addition to both CLI adapters.
 
-Provision the pinned independent EPANET reference with
-`python3 tests/setup_epanet_reference.py`, configure `STACI_EPANET_LIBRARY` and
-`STACI_EPANET_EXECUTABLE`, rebuild, then run CTest. Missing reference tools are
+Provision the pinned independent EPANET reference and load its generated cache:
+
+```sh
+python3 tests/setup_epanet_reference.py --build-root .epanet-reference --jobs 4 \
+  --cmake-cache .epanet-reference/reference.cmake
+cmake -S . -B build -C .epanet-reference/reference.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DSTACI_BUILD_OPTIMIZERS=ON
+cmake --build build --config Release --parallel
+```
+
+The cache configures `STACI_EPANET_LIBRARY` and `STACI_EPANET_EXECUTABLE`. Missing reference tools are
 reported as skips, not numerical agreement. The public steady corpus and the
 full-period EPS corpus establish different kinds of coverage.
 
 `epanet_eps_chemical_reference` compares Net1, Net2 and Net2-CL2 over their configured
 periods without changing inputs or loosening tolerances. It covers bulk/wall
 reaction with mass transfer, complete-mix tank storage, an external concentration
-source and segment transport. The chemical EPS implementation supports MIXED
-tanks and first-order reactions. Other tank mixing laws and reaction orders are
+source and segment transport. That legacy chemical EPS implementation supports MIXED
+tanks and first-order reactions; schema-4 runtime reaction models are separate. Other tank mixing laws and reaction orders are
 explicit compatibility errors. The shared JSON/CLI age path supports MIXED tank storage; legacy
 StaciSession age entry points retain their separate limitations. Residual circulation in stagnant branches can still
 affect reported chemical node concentrations; see the reference status for the
 known PRV example and the unavailable stagnant Batch reference. Full-corpus EPS hydraulic/chemical equivalence is
 not established; see [current reference status](doc/epanet_reference.md).
+
+For schema-4 changes, run `quality_general`, `quality_equilibrium`,
+`quality_components`, `quality_chains`, `quality_flux_ledger`, `quality_examples`
+and `quality_general_epanet` during development, then the full release suite.
+The expanded native quality check records 47 comparisons of tracer, age and
+first-order chlorine across legacy and general transient/frozen-flow/stationary
+runners. It also checks simultaneous independent species and equality between
+named scalar controls and their one-species user-defined equivalents.
+
+Native stationary references must settle over their final hour. Transient tests
+include arrival fronts and use time-integrated errors, while retaining peak
+errors separately; they do not establish pointwise equality with EPANET parcel
+transport. Hydraulic interval timestamps distinguish pre-event and post-event
+flows. Native timestep sensitivity is checked independently. Matched wall loss
+is tested for the documented uniform-pipe, zero-diffusivity case; arbitrary
+biofilm kinetics and axial dispersion require analytical, conservation and
+mesh-convergence tests because standard EPANET does not provide those models.
+Never loosen a numerical limit simply to make a changed implementation pass.
 
 When extending an element, update import, unit conversion, hydraulic equation and
 Jacobian, status transitions, export and diagnostics together. Add independent
@@ -376,9 +474,24 @@ ctest --test-dir build -C Release --output-on-failure --output-junit release-tes
 python3 tests/check_ci_test_results.py build/release-tests.xml
 ```
 
-See [testing](doc/testing.md) for reference setup. A focused quality or S24 run
-is useful during development but cannot replace the complete release gate.
+A focused regression is useful during development but cannot replace the
+complete release gate. Also stage an install and exercise the installed programs:
 
-For the Tracer, Residence time and Chlorine GUI menus, see the
-[field-by-field integration specification](doc/quality_gui_integration.md)
-and [six runnable JSON templates](examples/gui-quality/README.md).
+```sh
+cmake --install build --config Release --prefix package
+python3 tests/smoke_installed.py --bin-dir package/bin --source-dir .
+```
+
+[Platform CI](.github/workflows/build-binaries.yml) runs on pushes to `master`,
+pull requests, version tags and manual dispatch. All three platforms must pass
+full CTest, the coverage gate and the installed smoke check before packaging.
+Version tags must match the CMake project version; the release job creates a
+**draft**, not a published release, after all platform jobs succeed. Packages
+still require their documented shared-library dependencies.
+
+The implementation commit `fd0506e` passed 122 tests per platform, with no skips,
+on Linux, macOS and Windows in [CI run 48658923708](https://github.com/hoscsaba/staci/actions/runs/48658923708).
+The local 123-test configuration additionally included the optional C++ EPANET
+EPS example. These are dated verification results, not a substitute for testing
+the commit being released. See [release notes](doc/release_2_0_0.md) and
+[testing](doc/testing.md) for retained numerical metrics and test scope.
