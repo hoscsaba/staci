@@ -1,0 +1,57 @@
+{
+  "description": "50 serial pipes, uniform tracer 100%, 3600 s. Process-wall times include hydraulics and output. Three alternating repeats.",
+  "runs": [
+    {
+      "adaptive": false,
+      "repeat": 0,
+      "elapsed_s": 0.3556338749999668,
+      "steps": 366700,
+      "cells": 6400,
+      "error": 1.6297008187393658e-10
+    },
+    {
+      "adaptive": true,
+      "repeat": 0,
+      "elapsed_s": 0.07819137500018769,
+      "steps": 14650,
+      "cells": 100,
+      "error": 0.0
+    },
+    {
+      "adaptive": true,
+      "repeat": 1,
+      "elapsed_s": 0.07092950000014753,
+      "steps": 14650,
+      "cells": 100,
+      "error": 0.0
+    },
+    {
+      "adaptive": false,
+      "repeat": 1,
+      "elapsed_s": 0.2521948329999759,
+      "steps": 366700,
+      "cells": 6400,
+      "error": 1.6297008187393658e-10
+    },
+    {
+      "adaptive": false,
+      "repeat": 2,
+      "elapsed_s": 0.26143374999992375,
+      "steps": 366700,
+      "cells": 6400,
+      "error": 1.6297008187393658e-10
+    },
+    {
+      "adaptive": true,
+      "repeat": 2,
+      "elapsed_s": 0.0558257920001779,
+      "steps": 14650,
+      "cells": 100,
+      "error": 0.0
+    }
+  ],
+  "median_s": {
+    "False": 0.26143374999992375,
+    "True": 0.07092950000014753
+  }
+}

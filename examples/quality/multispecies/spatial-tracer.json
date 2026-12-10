@@ -1,0 +1,40 @@
+{
+  "schema_version": 4,
+  "inp_name": "network.inp",
+  "case_type": "tracer",
+  "mode": "steady",
+  "tmax_s": 80,
+  "dt_s": 80,
+  "transport": {
+    "advection": true,
+    "dispersion": false
+  },
+  "solver": {},
+  "model": {
+    "species": [
+      {
+        "name": "C",
+        "unit": "%",
+        "storage": "water_volume",
+        "initial": 100,
+        "advection": true,
+        "dispersion_m2_s": 0
+      }
+    ],
+    "parameters": {},
+    "rates": {},
+    "reactions": {
+      "C": "0"
+    },
+    "exchanges": []
+  },
+  "boundary_conditions": [
+    {
+      "node_id": "R1",
+      "species": "C",
+      "value": 100,
+      "history": []
+    }
+  ],
+  "output_folder": "output/spatial-tracer"
+}

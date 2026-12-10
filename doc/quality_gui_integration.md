@@ -1,3 +1,10 @@
+> **2.0.0 update:** this page describes the retained schema-3 GUI contract.
+> New integrations should use [schema 4](quality_general.md): the same control
+> structure for tracer, age, chlorine and user-defined species. Use `equilibrium`
+> for direct stationary quality, `eps` for time-varying hydraulics, or `steady`
+> for finite-time quality under frozen hydraulics. Pipe-grid adaptation is on
+> by default. See `examples/quality/multispecies/*-equilibrium.json`.
+
 # Quality modulok – GUI integrációs specifikáció
 
 Ez a leírás a **Tracer**, **Residence time**, **Chlorine** menüpontokhoz készült.

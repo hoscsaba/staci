@@ -1,0 +1,7 @@
+reference difference 0.8967488453721353 largest component pipes 1
+reference difference 0.038185567243687046 largest component pipes 1
+reference difference 0.0 largest component pipes 1
+reference difference 0.00010535018029520643 largest component pipes 1
+reference difference 0.0 largest component pipes 2
+reference difference 0.07525059992207161 largest component pipes 1
+PASS 14 component/reference runs; conservation, feedback, dispersion and age

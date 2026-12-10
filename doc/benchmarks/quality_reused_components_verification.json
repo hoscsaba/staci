@@ -1,0 +1,12 @@
+{
+  "all_five_frames_byte_identical": true,
+  "identical_to_previous_direct_endpoint_run": true,
+  "all_run_results_except_control_and_cache_counters_identical": true,
+  "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+  "fresh_mean_s": 41.40121141649979,
+  "reused_mean_s": 35.878210729501006,
+  "speedup": 1.1539374616153162,
+  "time_reduction_percent": 13.340191018656233,
+  "input_sha256": "fac164bb8b4b1e296be89c1b5f3bec625414502c5aed0e633070b69bbca621da",
+  "historical_run_results_identical": true
+}

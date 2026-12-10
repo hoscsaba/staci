@@ -8,6 +8,7 @@ Start with [installation and commands](../README.md) or
 | Static validation and solver eligibility | [Validator and statistics](staci_validate.md) |
 | Hydraulics, EPS, import/export, legacy CLI | [Usage reference](staci_usage.md) |
 | Tracer, water age, chlorine | [JSON controls](quality_control.md), [runnable examples](../examples/quality/README.md) |
+| Multispecies, biofilm, user equations and control validation | [Schema 4 guide](quality_general.md), [complete examples](../examples/quality/multispecies/README.md) |
 | Tracer interpretation | [Tracer](tracer.md) |
 | Residence time interpretation | [Water age](water_age.md) |
 | Closed-valve example | [S24_V3 workflow](s24_v3_workflow.md) |
@@ -27,3 +28,5 @@ claim that every current mode has full EPANET equivalence. The legacy splitter
 PDF is a historical snapshot; use its Markdown manual for current options.
 
 A GUI fejlesztőinek: [Tracer / Residence time / Chlorine integráció](quality_gui_integration.md), hat futtatható JSON-mintával.
+
+Release notes: [STACI 2.0.0](release_2_0_0.md).

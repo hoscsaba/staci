@@ -82,8 +82,8 @@ def _simulate(library,network,work,damping=0.0,accuracy=1e-6):
         qtype=c.c_int();trace=c.c_int();chemical=c.create_string_buffer(256);qunits=c.create_string_buffer(256)
         call('EN_getqualinfo',p,c.byref(qtype),chemical,qunits,c.byref(trace))
         quality_status='not_configured'
-        if qtype.value in (1,2):
-            unit_text=qunits.value.decode().lower();factor=3600 if qtype.value==2 else .001 if unit_text in ('mg/l','mg/liter') else 1e-6 if unit_text=='ug/l' else None
+        if qtype.value in (1,2,3):
+            unit_text=qunits.value.decode().lower();factor=1 if qtype.value==3 else 3600 if qtype.value==2 else .001 if unit_text in ('mg/l','mg/liter') else 1e-6 if unit_text=='ug/l' else None
             if factor is None:quality_status='unsupported_units:'+unit_text
             else:
                 quality_status='available';call('EN_openQ',p);qopen=True;call('EN_initQ',p,0)
@@ -107,7 +107,6 @@ def _simulate(library,network,work,damping=0.0,accuracy=1e-6):
                             quality_status='numerical_failure_stagnant_tank'
                             warnings.append({'code':'QUALITY.STAGNANT_TANK','message':f"Tank {name}: reference concentration stays unchanged despite nonzero bulk decay and zero exchange; chemical equivalence cannot be established."})
                 call('EN_closeQ',p);qopen=False
-        elif qtype.value==3:quality_status='unsupported_trace'
         return {'frames':frames,'duration_s':duration,'hydraulic_events':events,'quality_type':qtype.value,'quality_status':quality_status,'warnings':warnings,'maximum_head_error_m':max_energy,'settings':{'accuracy':accuracy,'damping':damping,'trials':1000}}
     finally:
         if qopen:api.EN_closeQ(p)

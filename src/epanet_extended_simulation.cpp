@@ -1,3 +1,4 @@
+#include "quality_general.h"
 #include "epanet_pattern.h"
 #include "EpanetEmitter.h"
 #include "diagnostics.h"
@@ -497,10 +498,10 @@ public:
         if (control_.value("case_type", "") == "tracer") trace_node_ = control_.at("source_node").get<std::string>();
         if (!requested.empty()) {
             const auto mode = upper(requested);
-            if (mode != "TRACER" && mode != "TRACE" && mode != "AGE" && mode != "CHEMICAL" && mode != "CHLORINE" && mode != "BOTH")
+            if (mode != "HYDRAULICS" && mode != "TRACER" && mode != "TRACE" && mode != "AGE" && mode != "CHEMICAL" && mode != "CHLORINE" && mode != "BOTH")
                 throw diagnostics::Error("QUALITY.MODE", "Unknown quality mode: " + requested, diagnostics::input_error);
             quality_age_ = mode == "AGE" || mode == "BOTH";
-            quality_chemical_ = mode != "AGE";
+            quality_chemical_ = mode != "AGE" && mode != "HYDRAULICS";
             tracer_ = mode == "TRACER" || mode == "TRACE";
             if (mode != "TRACE") trace_node_.clear();
             if (mode == "TRACE" && trace_node_.empty())
@@ -929,7 +930,7 @@ public:
         }
 
         std::ofstream quality_output;
-        if (tracer_ || quality_age_ || !control_.empty()) {
+        if (tracer_ || quality_age_ || (quality_chemical_ && !control_.empty())) {
             quality_output.open(prefix + "-quality.jsonl");
             if (!quality_output) throw std::runtime_error("Cannot create quality results.");
             write_quality_metadata(quality_output, "eps");
@@ -970,7 +971,7 @@ public:
             }
         }
         transport_output << transport_metadata.dump() << '\n';
-        const auto write_transport = [&](const EpsResultFrame &frame, long long end_s) {
+        const auto write_transport = [&](const EpsResultFrame &frame, long long end_s, const std::vector<double> &transport_flows) {
             nlohmann::json state = {{"activation_time_s", frame.time_s}, {"end_time_s", end_s},
                 {"duration_s", end_s - frame.time_s}, {"converged", frame.converged},
                 {"nodes", nlohmann::json::object()}, {"links", nlohmann::json::object()}};
@@ -979,7 +980,7 @@ public:
                     {"pressure_m", frame.node_pressure_head_m[i]}, {"demand_m3s", frame.node_demand_m3s[i]}};
             for (size_t i = 0; i < result_links.size(); ++i) {
                 auto &link = state["links"][result_links[i].id];
-                link = {{"flow_m3s", frame.link_flow_rate_m3s[i]}, {"enabled", frame.link_status[i] != 0}};
+                link = {{"flow_m3s", frame.link_flow_rate_m3s[i]}, {"transport_flow_m3s", transport_flows[i]}, {"enabled", frame.link_status[i] != 0}};
                 if (result_links[i].type == "PIPE") link["velocity_signed_mps"] = frame.link_velocity_ms[i];
             }
             for (size_t i = 0; i < result_tanks.size(); ++i) {
@@ -1159,7 +1160,7 @@ public:
                     tanks, time_s, converged, node_age, link_age,
                     node_chlorine, link_chlorine);
                 result_writer.append(frame);
-                if (tracer_ || quality_age_ || !control_.empty()) {
+                if (tracer_ || quality_age_ || (quality_chemical_ && !control_.empty())) {
                     std::vector<std::string> ids, link_ids, statuses(result_nodes.size(), "valid");
                     for (const auto &n : result_nodes) ids.push_back(n.id);
                     for (const auto &l : result_links) link_ids.push_back(l.id);
@@ -1182,7 +1183,7 @@ public:
             const auto transport_frame = collect_frame(system, result_nodes, result_links,
                 result_link_objects, tanks, time_s, converged, {}, {}, {}, {});
             if (time_s == duration_s_ || time_s == stop_at_s) {
-                write_transport(transport_frame, time_s); // terminal snapshot, zero duration
+                write_transport(transport_frame, time_s, quality_flow_state); // terminal snapshot, zero duration
                 break;
             }
             // EPANET starts a fresh hydraulic step after every event; only
@@ -1204,7 +1205,7 @@ public:
             if (stop_at_s >= 0) next_state_s = std::min(next_state_s, stop_at_s);
             const long long step_s = next_state_s - time_s;
             if (step_s <= 0) throw std::runtime_error("EPS hydraulic time integration stalled");
-            write_transport(transport_frame, next_state_s);
+            write_transport(transport_frame, next_state_s, quality_flow_state);
             if (water_age) {
                 const auto &flows = quality_flow_state;
                 std::vector<double> external(result_nodes.size(), 0.0);
@@ -3082,6 +3083,7 @@ int run_quality_control(const std::string &filename) {
         });
     } catch (const json::exception &error) { fail(std::string("Invalid quality JSON: ") + error.what()); }
     if (!config.is_object()) fail("Quality control must be a JSON object.");
+    if (config.value("schema_version", 0) == 4) return quality_general::run(filename);
     if (!config.contains("schema_version") || !config["schema_version"].is_number_integer() || config["schema_version"] != 3)
         fail("staci --quality requires schema_version 3. Legacy schema 1/2 files retain their meaning in PSToolboxReactRunner.");
     const auto text_field = [&](const json &object, const std::string &key) -> std::string {
@@ -3229,4 +3231,68 @@ std::vector<std::string> inspect_configuration(const std::string &filename) {
     const SimulationModel parsed_input(filename);
     return parsed_input.input_warnings();
 }
+}
+
+void quality_hydraulic_schedule(const std::string &inp,
+    bool eps, long long duration, long long report,
+    const std::function<void(const nlohmann::json &, const nlohmann::json &)> &consume,
+    const std::function<void(const nlohmann::json &)> &inspect,
+    const std::function<void()> &ready,
+    nlohmann::json *timings) {
+    using Clock=std::chrono::steady_clock;
+    auto stamp=Clock::now();
+    const auto phase=[&](const char *name) {
+      if(timings){auto now=Clock::now();(*timings)[name]=timings->value(name,0.)+std::chrono::duration<double>(now-stamp).count();stamp=now;}
+    };
+    namespace fs = std::filesystem;
+    struct Workspace { fs::path path; bool owned=false; ~Workspace() { if(owned) { std::error_code e; fs::remove_all(path,e); } } };
+    Workspace tmp{fs::temp_directory_path() / ("staci-general-hyd-" +
+        std::to_string(std::chrono::high_resolution_clock::now().time_since_epoch().count()))};
+    if (!fs::create_directory(tmp.path)) throw std::runtime_error("Cannot create hydraulic workspace");
+    tmp.owned = true;
+    const auto copy = tmp.path / "network.inp";
+    fs::copy_file(inp, copy);
+    const auto prefix = (tmp.path / "hyd").string();
+    std::vector<std::string> args{"staci", eps ? "-z" : "-q", copy.string(), "-o", prefix};
+    std::vector<char*> argv; for (auto &a:args) argv.push_back(a.data());
+    phase("temporary_setup_s");
+    Staci system(static_cast<int>(argv.size()),argv.data());
+    system.build_system();
+    phase("system_build_s");
+    nlohmann::json control={{"case_type","general"},{"mode","eps"},
+        {"tmax_s",eps ? duration : 0},{"dt_s",report}};
+    SimulationModel simulation(copy.string(), "hydraulics", control);
+    phase("simulation_model_build_s");
+    simulation.run(system,prefix);
+    phase("hydraulic_run_and_export_s");
+    std::ifstream input(prefix + "-transport.jsonl");
+    if (!input) throw std::runtime_error("Missing hydraulic transport schedule");
+    std::string line;
+    if (!std::getline(input,line)) throw std::runtime_error("Empty hydraulic metadata");
+    nlohmann::json metadata=nlohmann::json::parse(line);
+    std::ifstream report_file(prefix + ".meta.json");
+    if (!report_file) throw std::runtime_error("Missing hydraulic run metadata");
+    report_file >> metadata["result_metadata"];
+    // Inspect the complete already-computed schedule without retaining it in RAM.
+    const auto states_begin=input.tellg();
+    phase("metadata_read_s");
+    if(inspect) {
+      while(std::getline(input,line)) {
+        auto state=nlohmann::json::parse(line);phase("inspection_parse_s");
+        inspect(state);phase("inspection_callback_s");
+      }
+      input.clear();input.seekg(states_begin);
+    }
+    phase("inspection_finish_s");
+    if(ready)ready();
+    phase("contraction_build_and_engine_s");
+    size_t count=0;
+    while (std::getline(input,line)) {
+        auto state=nlohmann::json::parse(line);
+        if (!eps) { state["end_time_s"]=duration; state["duration_s"]=duration; }
+        phase("replay_parse_s");
+        consume(metadata,state);phase("transport_callbacks_s");++count;
+    }
+    if (!count) throw std::runtime_error("Empty hydraulic schedule");
+    if(timings){(*timings)["hydraulic_frames"]=count;(*timings)["schedule_bytes"]=fs::file_size(prefix+"-transport.jsonl");}
 }

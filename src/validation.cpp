@@ -268,7 +268,7 @@ json inspect(const std::string &filename, const json &settings,
                               "ACCURACY", "TRIALS", "DEMAND MULTIPLIER"}
             .count(key)) {
       double v = numeric("OPTIONS", r, idx);
-      if (v < 0 || (key != "DEMAND MULTIPLIER" && v == 0) ||
+      if (v < 0 || (key != "DEMAND MULTIPLIER" && key != "DIFFUSIVITY" && v == 0) ||
           (key == "TRIALS" && v != std::floor(v)))
         issue("INPUT.OPTION_RANGE", "error", "OPTIONS", r.fields[0],
               r.line_number, "Invalid numeric option: " + key, v);

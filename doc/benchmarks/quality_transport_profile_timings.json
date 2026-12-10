@@ -1,0 +1,29 @@
+[
+  {
+    "case": "baseline_before",
+    "profile_enabled": false,
+    "wall_s": 65.00643404100083,
+    "cpu_s": 64.428825,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "1983800e7093a88558d28ef4ad581f438a9b80c64c8f74972871ebed8b3c03d5"
+  },
+  {
+    "case": "profiled",
+    "profile_enabled": true,
+    "wall_s": 74.27424779100147,
+    "cpu_s": 74.187585,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "1983800e7093a88558d28ef4ad581f438a9b80c64c8f74972871ebed8b3c03d5"
+  },
+  {
+    "case": "baseline_after",
+    "profile_enabled": false,
+    "wall_s": 65.44288045800022,
+    "cpu_s": 65.42344800000002,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "1983800e7093a88558d28ef4ad581f438a9b80c64c8f74972871ebed8b3c03d5"
+  }
+]

@@ -4,13 +4,34 @@
 
 Commands below assume the repository root as the working directory unless stated otherwise.
 
-## Latest complete local regression (2026-12-09)
+## Latest complete local regression (2026-12-10)
 
-The complete macOS Release CTest suite passed **111/111 tests with zero skips**;
-the release gate passed with all **20 mandatory native EPANET reference tests**.
-The optional C++ EPS comparison was enabled and passed as well. See the
-[compatibility update](epanet_compatibility_update.md) for scope, regression
-changes, the public-corpus outcomes and the Budapest EPS comparison.
+The macOS Release suite passed **123/123 tests with zero skips** in 76.27 s.
+`tests/check_ci_test_results.py` passed all **20 mandatory native EPANET reference
+checks** and all required release tests. The expanded `quality_general_epanet`
+test additionally records **47 quality comparisons**. The six staged executables
+pass `tests/smoke_installed.py`, including a validated adaptive equilibrium solve.
+These are local results; the exact release commit still needs Linux/macOS/Windows
+CI before publishing. See [release notes](release_2_0_0.md), the
+[JUnit report](benchmarks/release_2_0_0_suite.xml), and the
+[native quality metrics](benchmarks/release_2_0_0_native_quality.json).
+
+| Quantity | Worst transient time-mean absolute error | Worst direct stationary absolute error |
+| --- | ---: | ---: |
+| Tracer | 0.9242 percentage points | 6.24e-7 percentage points |
+| Water age | 6.262 s | 0.006712 s |
+| Chlorine (including matched wall loss) | 0.006005 mg/L | 3.724e-6 mg/L |
+
+These are maxima across the tested scalar/general/legacy cases, not global
+error bounds for arbitrary networks. Sharp-front peak differences are larger:
+55.45 percentage points, 341.62 s and 0.21898 mg/L respectively. The largest
+legacy tracer spike is specifically at the closure/reopening report instant:
+legacy quality reports the post-control junction mix whereas native EPANET
+reports its pre-control value. It is not a sustained plume discrepancy. The
+metrics retain these samples rather than hiding them. Finite-volume front
+smearing also prevents a general claim of pointwise parcel equivalence.
+The original settled-pipe limits remain unchanged (10 s, 1e-4 mg/L); measured
+errors are 0.6074 s and 1.687e-5 mg/L.
 
 ## Run the integration tests
 
@@ -434,3 +455,103 @@ The mandatory `static_validation` release test runs `staci_validate` on S24_V3
 and synthetic malformed/isolated/unit-conversion cases. It checks exact static
 statistics, demand-category replacement semantics, warnings, module support,
 input immutability and the absence of hydraulic solver output files.
+
+
+### Cached EPS quality transport
+
+`quality_transport_cache` is a mandatory release regression for the shared
+transport engine. It checks analytical stagnant-pipe age and first-order decay,
+including affine-storage rebasing, and verifies that unbounded numerical growth
+fails with a finite-concentration diagnostic. Run it together with the existing
+quality, tracer, age and native-reference checks after transport changes.
+
+For the 2026-12-09 Budapest optimization check, all complete common saved frames
+were compared against the pre-optimization STACI binary (commit `882416b`): tracer
+through 5400 s and age/chlorine through 3600 s. Maximum absolute differences were
+0 percentage points, 2.8283e-9 seconds and 4.8464e-17 kg/m3 respectively; status
+flags matched. This is a bounded regression comparison, not a full 48-hour
+baseline comparison or a claim of EPANET quality equivalence. The complete
+112-test suite and release gate passed, including 20 native-reference checks.
+
+A sequential paired 600-second Budapest benchmark of the final code and the
+original binary, with four other EPS cases running throughout, measured CPU
+speedups of 2.185x (tracer), 2.120x (age), and 2.164x (chlorine). Each comparison
+covered 122346 node/link values and matching status flags. This is a short-case
+performance measurement, not a measured full-duration speedup.
+
+## General multispecies quality
+
+`quality_general` is required by the release gate. It invokes both the separate
+`staci_quality_validate` executable and the general schema-4 solver; validates
+reaction dimensions and malformed controls; compares thesis kinetics to an
+independent RK4 reference; checks substrate exchange and network dispersion
+conservation, unequal pipe step counts, advective-front refinement, scalar
+models, valves and tanks. See [the method and limitations](quality_general.md).
+
+`quality_general_epanet` is release-required and uses native EPANET 2.2 TRACE,
+AGE and first-order chlorine. It checks both legacy scalar runners and schema-4
+EPS/direct equilibrium, constant and varying demands, source closure/reopening,
+source mixing and completely mixed tanks. Two source labels advanced together
+are compared with independent native TRACE runs. The direct equilibrium test
+also advances independent tracer/age/chlorine species in one coupled model.
+Named scalar cases and their single-species user-defined equivalents must give
+identical frames. The native reference uses a 1-second quality step and 1e-9
+quality tolerance; a second 2-second reference run checks timestep sensitivity.
+Legacy EPS uses the matched 1-second step. Schema-4 uses adaptive stepping and
+adaptive pipe grids, with explicitly requested comparison tolerances: start at
+32 cells, allow 16--256 cells during transients, and start at one cell for direct
+equilibrium. The comparison's hydraulic tolerances are 1e-8 m and 1e-10 kg/s,
+so hydraulic residuals do not dominate transport differences. These tighter
+benchmark settings do not change the production default hydraulic tolerances.
+
+Every transient report, including arrival fronts, enters the maximum-over-nodes
+trapezoidal time-average absolute error: limits are 1 percentage point for tracer,
+12 seconds for age and 0.01 mg/L for chlorine. Peak instantaneous and final errors
+are recorded separately; the integrated limit is not a pointwise guarantee.
+Direct stationary limits are 0.001 percentage points, 2 seconds and 0.001 mg/L.
+Native stationary references must settle at every node over the final hour to
+within 1% of those limits. Native timestep sensitivity must be less than 10% of
+the transient limits. The original, stricter settled single-pipe age/chlorine
+comparison is retained alongside these network tests.
+Hydraulic flow comparisons use the exported interval timestamps, with a
+1e-7 m3/s limit, rather than confusing pre-event and post-event flows.
+Matched first-order wall decay is also checked with zero molecular diffusivity
+(no film resistance) and uniform 100 mm pipes; the equivalent reaction rate is
+`kb + 4*kw/D`. This does not certify general EPANET wall-transfer laws, arbitrary
+biofilm chemistry, axial dispersion, or field validity.
+
+`quality_examples` validates all eight published EPS/equilibrium examples from
+an unrelated working directory and checks that model and boundary sections are
+identical between modes. Adaptive pipe resolution must be enabled in every case.
+
+The mandatory `quality_components` regression covers component-local transport
+with tanks, valves, a pump-driven directed cycle, dispersion, EPS flow reversal,
+water age, and two-species reactions. It checks endpoint/tank conservation and
+comparison against whole-network reference stepping, including tighter local
+tolerances. `check_ci_test_results.py` rejects a release report if this test is
+missing, skipped or failed.
+
+`quality_chains` is a mandatory release regression for transport-only series-pipe
+contraction, original-element output and conservative transfer reconstruction.
+See [general quality](quality_general.md#internal-series-pipe-contraction).
+
+The `quality_components` release regression also runs transport profiling and
+checks that cached engines perform no more mixing factorizations than fresh
+engines. The unchanged-flow valve case additionally requires direct weighted
+mixing to replace sparse solves. A two-source case checks the analytical weighted
+concentration for unequal inflows. Concentration
+frames, material transfers and numerical counters must still match exactly;
+flow changes, reversals, dispersion connectivity and adaptive cells remain covered.
+
+### Direct multispecies equilibrium
+
+`quality_equilibrium` is mandatory in the release gate. It runs the standalone
+control validator and direct stationary solver for 1, 3 and 7 species, nonlinear
+reactions, bulk/film exchange, uniform and nonuniform dispersion, valve and pump
+connections, and reacting tanks. Analytical finite-volume attenuation and water
+age, spatial convergence, and agreement with a long nonlinear transient are
+checked. Invalid time forcing, unbalanced mixed storage, stagnant water age and
+roots outside the nonnegative domain must fail explicitly. The validator must
+report that physical time stepping is inactive and whether stationary spatial adaptation is enabled. Adaptive tests check analytical convergence, conservative transfer from odd grids, unchanged constant states, explicit unresolved-limit warnings, and exact reuse of complete checkpoint profiles with rejection of incompatible species.
+
+See [direct equilibrium controls and limitations](quality_general.md#direct-equilibrium-for-runtime-defined-species).

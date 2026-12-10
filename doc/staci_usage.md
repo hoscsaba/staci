@@ -647,7 +647,7 @@ values also accept JSON. Network definitions remain SPR/XML or INP; see
 | `-x`, `--export_for_connectivity_check FILE` | Export node connectivity |
 | `-y`, `--export-epanet FILE` | Export a network to the `.inp` path supplied with `-o` |
 | `-z`, `--epanet-eps FILE` | Run EPANET extended-period hydraulics and write chunked HDF5, metadata JSON, and SI CSV files using the `-o` prefix |
-| `--quality CONTROL.json` | Schema-3 tracer, water age or chlorine in steady/EPS mode; paths relative to JSON; [reference](quality_control.md) |
+| `--quality CONTROL.json` | Schema-3 scalar or schema-4 general multispecies quality; paths relative to JSON; [scalar](quality_control.md), [general](quality_general.md) |
 | `-q`, `--steady-quality FILE` | Solve asymptotic AGE and/or CHEMICAL quality for fixed hydraulics; use `--quality-mode`, optionally `--quality-sensitivity`, `-e`, and `-p` |
 | `-e`, `--element_ID ID` | Select a node or edge |
 | `-p`, `--property_ID NAME` | Select a property |
@@ -759,3 +759,7 @@ the same event/volume handling.
 Release regression `epanet_event_timing` checks off-grid events, start offsets,
 filling/draining limits and reopening. When `STACI_EPANET_LIBRARY` is configured,
 it also compares event times and tank levels directly with native EPANET.
+
+Use schema 4 for configurable species, user reactions and optional dispersion.
+`staci_quality_validate control.json --json` checks that control without running
+a simulation. See [the general quality guide](quality_general.md).

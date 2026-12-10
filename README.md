@@ -59,6 +59,13 @@ separately and retain their own licenses. The public benchmark networks in
 `tests/public_networks/` retain their source terms; see that directory's
 README and license notices.
 
+## Release 2.0.0
+
+See [release notes and verification](doc/release_2_0_0.md). All new tracer,
+water-age, chlorine and user-defined multispecies cases use the same schema-4
+control, validator and solver. Adaptive pipe-grid refinement is enabled by
+default, including direct equilibrium. Legacy schema-3 controls remain supported.
+
 ## Standalone programs
 
 | Executable | Purpose | Main inputs |
@@ -66,11 +73,13 @@ README and license notices.
 | `staci` | Hydraulics, transport, sensitivity, network inspection and conversion | Native `.spr` or EPANET `.inp` network and command-line options |
 | `staci_split` | Network partitioning or sensor-placement optimization | XML/JSON settings (`--settings`) and a network |
 | `staci_calibrate` | Fit selected pipe diameters to measured pressures and pool levels | XML/JSON settings (`--settings`), period-specific `.spr` or `.inp` networks and measured data |
+| `staci_validate` | Static INP checks, network statistics and solver eligibility without simulation | EPANET `.inp` and optional validation settings |
+| `staci_quality_validate` | Validate a schema-4 multispecies control and its INP without simulation | One control JSON referring to an INP |
 | `staci_flush` | Evaluate hydrants individually or simultaneously | EPANET `.inp` network and JSON flushing config |
 
 Each program runs independently. A model-specific project needs only its inputs
 and a command or launcher that calls the appropriate executable. The optimizer
-tools use pagmo2; `staci_split` also uses Eigen3 and igraph. The build also provides the internal `staci_core` target and C++ examples,
+tools use pagmo2; `staci_split` also uses igraph; the common quality core requires Eigen3. The build also provides the internal `staci_core` target and C++ examples,
 but does not install a separate C++ link library or promise a stable public API.
 
 ## Installation
@@ -87,7 +96,7 @@ cmake --build build --parallel
 cmake --install build --prefix "$HOME/.local"
 ```
 
-The default build includes all four applications. Add `$HOME/.local/bin` to
+The default build includes all six applications. Add `$HOME/.local/bin` to
 `PATH`, or launch executables by their full path. For example, on Linux/macOS:
 
 ```sh
@@ -119,7 +128,7 @@ cmake -S . -B build-minimal -DCMAKE_BUILD_TYPE=Release -DSTACI_BUILD_OPTIMIZERS=
 cmake --build build-minimal --parallel
 ```
 
-SuiteSparse and nlohmann/json are still required. HDF5 is optional: without it,
+SuiteSparse, Eigen3 and nlohmann/json are still required. HDF5 is optional: without it,
 EPS still supplies CSV/JSON outputs, but does not produce the chunked `.h5`
 file. EPANET is a test/reference dependency, not a required runtime backend for
 STACI's own hydraulic solver. Check the CMake configure output to see which
@@ -152,7 +161,7 @@ SuiteSparse runtime requirements can change between releases.
 - Python 3 for tests (or configure with `-DBUILD_TESTING=OFF`);
 - SuiteSparse with UMFPACK, CHOLMOD, AMD, COLAMD, and SuiteSparseConfig.
 - pagmo2 and its Boost/TBB dependencies;
-- Eigen3 and igraph (used by `staci_split`);
+- Eigen3 (common quality reaction core) and igraph (used by `staci_split`);
 - HDF5 development files (optional for general STACI use, required for the
   chunked EPS `.h5` output).
 - MATLAB with Global Optimization Toolbox, CMake-visible Eigen3, and a
@@ -348,7 +357,7 @@ Common commands:
 | `staci -m FILE -e ID -p PROPERTY -n VALUE -o NEW.spr` | Change a property and save a new network |
 | `staci --export-epanet FILE -o NEW.inp` | Export an EPANET network |
 | `staci --epanet-eps FILE.inp -o PREFIX` | Run extended-period hydraulics; write HDF5, metadata and CSV results |
-| `staci --quality CONTROL.json` | Tracer, water age or first-order chlorine; steady or EPS |
+| `staci --quality CONTROL.json` | Schema 3 scalar quality; schema 4 general multispecies quality; [guide](doc/quality_general.md) |
 | `staci -t FILE` | Legacy residence-time transport; for new INP jobs use JSON quality controls |
 | `staci -c FILE` | Calculate concentration transport |
 | `staci -r FILE -e ID -p PROPERTY` | Calculate parameter sensitivity |
@@ -793,7 +802,7 @@ water-quality calculation.
 
 ### Common GUI diagnostics
 
-All four applications append warnings and errors to the same JSON Lines file.
+The four simulation/optimization applications append warnings and errors to the same JSON Lines file.
 The default is `staci-diagnostics.jsonl` in the process working directory. A GUI
 should pass an absolute `--diagnostics-file PATH` on every invocation. The
 `STACI_DIAGNOSTICS_FILE` environment variable is an alternative; the CLI option
@@ -836,7 +845,7 @@ See [the full diagnostic protocol](doc/diagnostics.md).
 
 ### Solver settings
 
-All four applications accept these common options, including `--option=value`:
+The four simulation/optimization applications accept these common options, including `--option=value`:
 
 | Option | Meaning |
 | --- | --- |
@@ -993,3 +1002,7 @@ Detailed implementation notes remain available in
 network statistics without running any hydraulic or quality calculation. It
 shares STACI's INP reader, unit conversion and compatibility checks. See
 [the validator manual](doc/staci_validate.md) for profiles, configuration and limitations.
+
+General multispecies transport, the thesis biofilm model and the separate
+`staci_quality_validate` executable are documented in the
+[schema-4 guide](doc/quality_general.md). Schema 4 also supports [direct coupled equilibrium](doc/quality_general.md#direct-equilibrium-for-runtime-defined-species) with `mode: "equilibrium"`, with optional adaptive spatial refinement and no physical time stepping.

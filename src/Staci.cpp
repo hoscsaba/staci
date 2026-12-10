@@ -97,7 +97,7 @@ void Staci::SetInitialParameters() {
 // Add header
   m_ss.str("");
   m_ss << endl << "======================================";
-  m_ss << endl << " STACI v.2.0";
+  m_ss << endl << " STACI v." << STACI_VERSION;
   m_ss << endl << " (c) BME Dept. of Hydrodynamic Systems";
   m_ss << endl << " (c) C. Hos (cshos@hds.bme.hu)";
   m_ss << endl << " info: www.hds.bme.hu\\staci_web";
@@ -309,7 +309,7 @@ void Staci::get_command_line_options(int argc, char *argv[]) {
   opt->addUsage(
     "\t\t -z  (--epanet-eps) <network>.inp -o <result-prefix>");
   opt->addUsage(" ");
-  opt->addUsage("\t JSON quality control: --quality <control.json> (schema_version 3)");
+  opt->addUsage("\t JSON quality control: --quality <control.json> (schema_version 3 or 4)");
   opt->addUsage("\t steady water quality for constant hydraulics (SI output):");
   opt->addUsage(
     "\t\t -q  (--steady-quality) <network>.inp -o <result-prefix> "
@@ -1670,12 +1670,14 @@ bool Staci::solve_system() {
       }
     }
 
+    if (debug_level >= 4) {
     m_ss.str("");
     for (unsigned int i = 0; i < agelemek.size(); i++)
       m_ss << endl << "\t" << agelemek.at(i)->Get_nev() << ": \tmp=" << x[i] << ", \tf=" << f[i];
     for (unsigned int i = 0; i < cspok.size(); i++)
       m_ss << endl << "\t" << cspok.at(i)->Get_nev() << ": \tp =" << x[agelemek.size() + i] << ", \tf=" << f[agelemek.size() + i];
     logfile_write(m_ss.str(), 4);
+    }
 
     ++iter;
     if (!comp_ok && initializing_channels) {

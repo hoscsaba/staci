@@ -1,0 +1,68 @@
+[
+  {
+    "quality_step_s": 60,
+    "wall_s_before_python_extraction": 0.2240014170001814,
+    "hydraulics": {
+      "wall_s": 0.12645245800013072,
+      "cpu_s": 0.12645299999999998,
+      "return_code": 4
+    },
+    "quality": {
+      "wall_s": 0.04963212499933434,
+      "cpu_s": 0.049633999999999984,
+      "return_code": 0
+    },
+    "warnings": [
+      {
+        "function": "EN_solveH",
+        "code": 4,
+        "message": "WARNING: Pumps cannot deliver enough flow or head."
+      }
+    ],
+    "version": 20200
+  },
+  {
+    "quality_step_s": 10,
+    "wall_s_before_python_extraction": 0.40793487500013725,
+    "hydraulics": {
+      "wall_s": 0.1269670000001497,
+      "cpu_s": 0.12696700000000005,
+      "return_code": 4
+    },
+    "quality": {
+      "wall_s": 0.23364329099968018,
+      "cpu_s": 0.233645,
+      "return_code": 0
+    },
+    "warnings": [
+      {
+        "function": "EN_solveH",
+        "code": 4,
+        "message": "WARNING: Pumps cannot deliver enough flow or head."
+      }
+    ],
+    "version": 20200
+  },
+  {
+    "quality_step_s": 1,
+    "wall_s_before_python_extraction": 2.6237195419998898,
+    "hydraulics": {
+      "wall_s": 0.1270671249985753,
+      "cpu_s": 0.12706700000000004,
+      "return_code": 4
+    },
+    "quality": {
+      "wall_s": 2.4494138749996637,
+      "cpu_s": 2.449339,
+      "return_code": 0
+    },
+    "warnings": [
+      {
+        "function": "EN_solveH",
+        "code": 4,
+        "message": "WARNING: Pumps cannot deliver enough flow or head."
+      }
+    ],
+    "version": 20200
+  }
+]

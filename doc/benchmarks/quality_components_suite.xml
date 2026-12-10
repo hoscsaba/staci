@@ -1,0 +1,2300 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="Darwin-clang++"
+	tests="120"
+	failures="0"
+	disabled="0"
+	skipped="0"
+	hostname="192.168.1.9"
+	time="27"
+	timestamp="2026-12-09T18:23:45"
+	>
+	<testcase name="staci_help" classname="staci_help" time="0.00820542" status="run">
+		<properties>
+			<property name="cmake_labels" value="cli;smoke"/>
+		</properties>
+		<system-out>
+
+staci hasznalata: 
+
+	 help:
+		 -h  --help                          Help nyomtatasa a kepernyore
+		 EPANET .inp files are accepted as read-only steady-state imports
+ 
+	 stacioner halozatszamitas: 
+		 -s  (--stac) &lt;halofile&gt;.spr|.inp      Definicios file, kotelezo
+		 -i  (--ini) &lt;resfile&gt;.xml|.json       Inicializacios file, nem kotelezo
+ 
+	 tartozkodasi ido szamitasa: 
+		 -t  (--travel_time) &lt;halofile&gt;.xml    Tartozkodasi ido szamitas a halofile.xml feladaton
+ 
+	 koncentracioeloszlas szamitasa: 
+		 -c  (--conc_transp) &lt;halofile&gt;.xml    Koncentracio eloszlas szamitasa a halofile.xml feladaton
+ 
+	 parameter megvaltoztatasa: 
+		 -m  (--mod_prop) &lt;network&gt;.spr|.inp -e (--element_ID) &lt;ID_ag/csp&gt; -p (--property_ID) &lt;ID_adat&gt; -n (--newValue) &lt;uj_ertek&gt; -o (--outfile) &lt;modified&gt;.spr|.inp
+ 
+	 minden elem listazasa a kepernyora: 
+		 -l  (--list_all_elements) &lt;halofile_regi&gt;.spr|.inp
+ 
+	 adat kiolvasasa: 
+		 -g  (--get_data) &lt;halofile_regi&gt;.spr|.inp -e (--element_ID) &lt;ID_ag/csp&gt; -p (--property_ID) &lt;ID_adat&gt;
+ 
+	 erzeken...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="cpp_example_hydraulics" classname="cpp_example_hydraulics" time="0.0206348" status="run">
+		<properties>
+			<property name="cmake_labels" value="cpp;example;hydraulics"/>
+		</properties>
+		<system-out>Loaded SPR network: /Users/hoscsaba/Documents/GitHub/staci/tests/anytown_1med.spr
+Nodes: 23, links: 44
+Pressure-head range [m]: 3.048000 ... 68.347783
+
+First five node results (SI):
+id, elevation_m, pressure_head_m, demand_m3s
+NODE64, 6.096000, 68.347783, 0.000000
+NODE73, 6.096000, 68.328623, 0.031542
+NODE76, 15.240000, 46.133883, 0.012617
+NODE82, 15.240000, 46.747974, 0.031542
+NODE85, 15.240000, 43.293285, 0.012617
+
+First five link results (SI):
+id, type, flow_rate_m3s, velocity_ms, headloss_m
+POOL62, Vegakna, -0.750228, -0.750228, 0.000000
+PUMP71, Szivattyu, 0.750228, 0.750228, -71.395783
+PIPE74, Cso, 0.750228, 0.944799, 0.019160
+PIPE77, Cso, 0.080774, 1.107006, 13.050740
+PIPE80, Cso, 0.463794, 1.395106, 7.616529
+</system-out>
+	</testcase>
+	<testcase name="cpp_example_epanet_inp" classname="cpp_example_epanet_inp" time="0.0100106" status="run">
+		<properties>
+			<property name="cmake_labels" value="cpp;epanet;example;hydraulics"/>
+		</properties>
+		<system-out>
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 5
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 1
+  compatibility warnings: 3
+WARNING [EPANET][TANKS][T1] line 14: Imported as a fixed boundary at its initial level; min/max level, volume curve, and dynamic storage are not simulated by steady-state STACI.
+WARNING [EPANET][CONTROLS][Pump1] line 30: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+Imported EPANET INP: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+STACI nodes: 3, STACI elements: 5
+  Cso: 2
+  EpanetPowerPump: 1
+  KonstNyomas: 1
+  Vegakna: 1
+
+Imported snapshot node results (SI):
+id, total_head_m, pressure_head_m, demand_m3s
+J1, 31.351883, 31.351883, 0.001000
+R1, 30.0...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="cpp_example_epanet_eps_compare" classname="cpp_example_epanet_eps_compare" time="0.0143573" status="run">
+		<properties>
+			<property name="cmake_labels" value="cpp;epanet;eps;example;reference"/>
+		</properties>
+		<system-out>
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 5
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 1
+  compatibility warnings: 3
+WARNING [EPANET][TANKS][T1] line 14: Imported as a fixed boundary at its initial level; min/max level, volume curve, and dynamic storage are not simulated by steady-state STACI.
+WARNING [EPANET][CONTROLS][Pump1] line 30: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+
+EPANET EPS complete: 3 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/cpp-example-eps-results/staci.h5, /Users/hoscsaba/Documents/GitHub/staci/build/cpp-example-eps-results/staci.meta.json and SI CSV files.
+
+EPANET 2.2 versus STACI EPS maximum absolute differences ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="age_transport" classname="age_transport" time="0.00741675" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;release;unit;water_age"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="tracer_transport" classname="tracer_transport" time="0.00730979" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;release;tracer;unit"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_water_age_model" classname="epanet_water_age_model" time="0.00197083" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;quality;unit;water_age"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="session_steady_chemistry" classname="session_steady_chemistry" time="0.0102401" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;quality;session;steady"/>
+		</properties>
+		<system-out>
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_steady_quality.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 4
+  preserved demand components: 2
+  preserved initial quality values: 1
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][OPTIONS][QUALITY] line 24: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+
+INP chemistry and in-memory steady quality: passed
+</system-out>
+	</testcase>
+	<testcase name="epanet_steady_quality_model" classname="epanet_steady_quality_model" time="0.00597913" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;quality;sensitivity;steady;unit"/>
+		</properties>
+		<system-out>steady water-quality base solution and analytic sensitivity: PASS
+</system-out>
+	</testcase>
+	<testcase name="epanet_steady_quality_benchmark" classname="epanet_steady_quality_benchmark" time="0.107071" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;integration;quality;sensitivity;steady"/>
+		</properties>
+		<system-out>STACI steady water-quality benchmark
+steady sparse solution vs. 24-hour time-marching solution
+all concentrations are kg/m3; ages are seconds
+
+PASS zero-flow anchor leaves J1 water_age_s unchanged steady=1780.25461926 reference=1780.25461926 rel_error=0 limit=1e-06
+PASS zero-flow anchor leaves J1 chemical_concentration_kgm3 unchanged steady=0.000989342700355 reference=0.000989342700355 rel_error=0 limit=1e-06
+PASS zero-flow anchor leaves J2 water_age_s unchanged steady=4149.68230806 reference=4149.68230806 rel_error=0 limit=1e-06
+PASS zero-flow anchor leaves J2 chemical_concentration_kgm3 unchanged steady=0.000975159848229 reference=0.000975159848229 rel_error=0 limit=1e-06
+PASS zero-flow anchor chemical_concentration_kgm3     steady=0.00025 reference=0.00025 rel_error=0 limit=1e-06
+PASS zero-flow anchor pipe flow                       steady=0 reference=0 rel_error=0 limit=0.0001
+PASS zero-flow anchor node_chemical_concentration_kgm3 sensitivity steady=0 reference=0 rel_error=0 limit=0.0001
+PASS node J1 wate...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_pipe" classname="epanet_reference_pipe" time="0.0632366" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (13 values)
+  max |delta head_m| = 2.490045e-06
+  max |delta pressure_m| = 2.490045e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 0
+  max |delta velocity_mps| = 9.65855137e-07
+  max |delta headloss_m| = 2.49004503e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_pipe/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_tcv" classname="epanet_reference_tcv" time="0.0612111" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (13 values)
+  max |delta head_m| = 1.8443068e-06
+  max |delta pressure_m| = 1.8443068e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 0
+  max |delta velocity_mps| = 2.81789406e-06
+  max |delta headloss_m| = 1.39370079e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_tcv/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_pattern" classname="epanet_reference_pattern" time="0.061705" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (21 values)
+  max |delta head_m| = 2.0308186e-06
+  max |delta pressure_m| = 2.0308186e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 0
+  max |delta velocity_mps| = 6.36315677e-07
+  max |delta headloss_m| = 2.03081866e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_pattern/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_anytown" classname="epanet_reference_anytown" time="0.073628" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (1491 values)
+  max |delta head_m| = 9.51300622e-05
+  max |delta pressure_m| = 9.51300622e-05
+  max |delta demand_m3s| = 3.66666661e-09
+  max |delta flow_m3s| = 1.70891659e-06
+  max |delta velocity_mps| = 7.06085127e-06
+  max |delta headloss_m| = 9.89161879e-05
+  max |delta water_age_s| = 83.764841
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_anytown/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_anytown_chlorine" classname="epanet_reference_anytown_chlorine" time="0.0769858" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (1491 values)
+  max |delta head_m| = 9.51300622e-05
+  max |delta pressure_m| = 9.51300622e-05
+  max |delta demand_m3s| = 3.66666661e-09
+  max |delta flow_m3s| = 1.70891659e-06
+  max |delta velocity_mps| = 7.06085127e-06
+  max |delta headloss_m| = 9.89161879e-05
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 3.04754893e-08
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_anytown_chlorine/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_node_metadata" classname="epanet_node_metadata" time="0.0609123" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (12 values)
+  max |delta head_m| = 4.9322233e-06
+  max |delta pressure_m| = 4.9322233e-06
+  max |delta demand_m3s| = 1e-09
+  max |delta flow_m3s| = 1e-09
+  max |delta velocity_mps| = 2.98147288e-06
+  max |delta headloss_m| = 4.93222328e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_node_metadata/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_pumps" classname="epanet_pumps" time="0.0663617" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (57 values)
+  max |delta head_m| = 0.00276954617
+  max |delta pressure_m| = 0.00276954617
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 0
+  max |delta velocity_mps| = 0
+  max |delta headloss_m| = 0.00276954617
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_pumps/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_eps_smoke" classname="epanet_eps_smoke" time="0.0612434" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (48 values)
+  max |delta head_m| = 5.8298783e-06
+  max |delta pressure_m| = 5.8298783e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 2.42552609e-07
+  max |delta velocity_mps| = 7.16185e-07
+  max |delta headloss_m| = 5.8298783e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_eps_smoke/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_controls" classname="epanet_controls" time="0.0660672" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (729 values)
+  max |delta head_m| = 1.9254656e-06
+  max |delta pressure_m| = 1.9254656e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 2.12940713e-07
+  max |delta velocity_mps| = 3.69354767e-07
+  max |delta headloss_m| = 1.92546563e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_controls/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_rules" classname="epanet_rules" time="0.0650573" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (448 values)
+  max |delta head_m| = 1.330682e-06
+  max |delta pressure_m| = 1.330682e-06
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 6.57783621e-07
+  max |delta velocity_mps| = 2.31689431e-06
+  max |delta headloss_m| = 1.33068203e-06
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_rules/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_volume_curve" classname="epanet_volume_curve" time="0.0632975" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (65 values)
+  max |delta head_m| = 0.00486982985
+  max |delta pressure_m| = 0.00486982985
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 9.80265128e-07
+  max |delta velocity_mps| = 0.00486040763
+  max |delta headloss_m| = 0.00486982985
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_volume_curve/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_tcv_controls" classname="epanet_reference_tcv_controls" time="0.0614311" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (32 values)
+  max |delta head_m| = 4.4007874e-05
+  max |delta pressure_m| = 4.4007874e-05
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 0
+  max |delta velocity_mps| = 1.68618379e-05
+  max |delta headloss_m| = 4.4007874e-05
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_tcv_controls/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_tcv_rules" classname="epanet_reference_tcv_rules" time="0.0638124" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference"/>
+		</properties>
+		<system-out>EPANET reference comparison: PASS (208 values)
+  max |delta head_m| = 4.4007874e-05
+  max |delta pressure_m| = 4.4007874e-05
+  max |delta demand_m3s| = 0
+  max |delta flow_m3s| = 2.44576375e-11
+  max |delta velocity_mps| = 1.68618379e-05
+  max |delta headloss_m| = 4.4007874e-05
+  max |delta water_age_s| = 0
+  max |delta chlorine_kgm3| = 0
+  max |delta status| = 0
+  details: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-reference-tests/epanet_reference_tcv_rules/comparison.json
+</system-out>
+	</testcase>
+	<testcase name="channel_reference_suite" classname="channel_reference_suite" time="0.496715" status="run">
+		<properties>
+			<property name="cmake_labels" value="channel;hydraulics;reference"/>
+		</properties>
+		<system-out>Testing channel: positive-normal ...
+  PASS: expected Q=0.5, actual Q=0.5, branch=gvf-supercritical-positive
+Testing channel: positive-below-normal ...
+  PASS: expected Q=0.2, actual Q=0.199851, branch=gvf-supercritical-positive
+Testing channel: positive-between-normal-critical ...
+  PASS: expected Q=0.2, actual Q=0.2, branch=gvf-supercritical-positive
+Testing channel: positive-above-critical ...
+  PASS: expected Q=0.2, actual Q=0.2, branch=gvf-subcritical-positive
+Testing channel: reverse-above-critical ...
+  PASS: expected Q=-0.2, actual Q=-0.200001, branch=gvf-subcritical-reverse
+Testing channel: reverse-below-critical ...
+  PASS: expected Q=-0.2, actual Q=-0.2, branch=gvf-supercritical-reverse
+Testing channel: hydraulic-jump-positive ...
+  PASS: expected Q=1.7543323, actual Q=1.75433, branch=hydraulic-jump-diffusive
+Testing channel: mixed-positive ...
+  PASS: expected Q=5, actual Q=5.00002, branch=gvf-subcritical-positive
+Testing channel: mixed-reverse ...
+  PASS: expected Q=-2, actual Q=-2.00009999999999...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="channel_network_merge_split" classname="channel_network_merge_split" time="0.202482" status="run">
+		<properties>
+			<property name="cmake_labels" value="channel;hydraulics;network;reference"/>
+		</properties>
+		<system-out>Stationary multi-channel test PASS: 6 channels, junction=JUNCTION
+Adverse slope PASS: CHANNEL_5=-0.05%
+Source slopes PASS: CHANNEL_1=0.5%, CHANNEL_2=1.5%
+Log: /Users/hoscsaba/Documents/GitHub/staci/build/channel-network-test/run_channel_network_test.log
+Profile: /Users/hoscsaba/Documents/GitHub/staci/build/channel-network-test/channel-network-longitudinal-profile.svg
+Profile PDF: /Users/hoscsaba/Documents/GitHub/staci/build/channel-network-test/channel-network-longitudinal-profile.pdf
+</system-out>
+	</testcase>
+	<testcase name="pagmo_calibrate_small_network" classname="pagmo_calibrate_small_network" time="0.048292" status="run">
+		<properties/>
+		<system-out>Settings:
+
+	 global_debug_level     : 1
+	 Staci_debug_level      : 0
+
+	 dir_name               : /Users/hoscsaba/Documents/GitHub/staci/build/optimizer-tests/calibrate/
+	 network_file           : 
+	 network_extension      : .spr
+	 fname_prefix           : calibrate_network_
+	 logfilename            : calibrate-test.log
+	 best_logfilename       : calibrate-best.log
+	 sollwert_dfile         : calibrate_targets.csv
+
+	 Start_of_Periods       : 0
+	 Num_of_Periods         : 1
+	 length of periods (dt) : 1 hour 
+
+	 spoil active pipes     : 0
+
+	 weights                : 
+		nodal pressures     : 1
+		pool levels         : 0
+
+	 type of pipe selection : largest_diameter
+		 Largest diameter, num. of active pipes : 1
+
+	 popsize : 4
+	 ngen    : 1
+	 pmut    : 0.2
+	 pcross  : 0.8
+
+Building WDS systems....
+
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 202...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="pagmo_split_large_network" classname="pagmo_split_large_network" time="2.16497" status="run">
+		<properties/>
+		<system-out>
+================================ 
+        STACI SPLIT
+================================
+Settings:
+
+	 global_debug_level     : 1
+	 n_comm                 : 2
+	 balance_type           : degree
+	 cut_mode               : any_link
+	 obj_type               : modularity
+	 weight_type            : topology
+	 weight_type_mod        : diameter (used to allocate nodes in communities)
+	 fname                  : /Users/hoscsaba/Documents/GitHub/staci/build/optimizer-tests/split/split-network.spr
+	 logfilename            : split-test.log
+
+	 popsize : 4
+	 ngen    : 2
+	 pmut    : 0.25
+	 pcross  : 0.8
+
+
+Topology-only partition: all physical links, including closed pipes/valves; no hydraulic solve. Membership does not imply hydraulic supply.
+
+RUNNING OPTMIZATION...
+
+Gene:
+0 1 1 1 1 1 0 0 0 1 0 1 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1 1 1 0 1 0 0 0 1 0 1 0 0 0 0 0 1 0 1 1 1 1 1 1 1 1 1 1 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_document_associations" classname="epanet_document_associations" time="0.00240721" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_node_metadata_storage_and_export" classname="epanet_node_metadata_storage_and_export" time="0.00322683" status="run">
+		<properties/>
+		<system-out>EPANET export: wrote /Users/hoscsaba/Documents/GitHub/staci/build/epanet-node-metadata-native.inp using metric LPS units.
+</system-out>
+	</testcase>
+	<testcase name="epanet_demand_metadata_import" classname="epanet_demand_metadata_import" time="0.00765904" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_initial_quality_metadata_import" classname="epanet_initial_quality_metadata_import" time="0.00834942" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_demand_metadata_snapshot" classname="epanet_demand_metadata_snapshot" time="0.00785433" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_reservoir_head_pattern_metadata" classname="epanet_reservoir_head_pattern_metadata" time="0.00925779" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 5
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 1
+  compatibility warnings: 3
+WARNING [EPANET][TANKS][T1] line 14: Imported as a fixed boundary at its initial level; min/max level, volume curve, and dynamic storage are not simulated by steady-state STACI.
+WARNING [EPANET][CONTROLS][Pump1] line 30: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_pipe_minor_loss_import" classname="epanet_pipe_minor_loss_import" time="0.00804983" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_pipe_status_override" classname="epanet_pipe_status_override" time="0.00803533" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_pipe_check_valve_import" classname="epanet_pipe_check_valve_import" time="0.00803396" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/te...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_tcv_setting_import" classname="epanet_tcv_setting_import" time="0.00783967" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][CONTROLS][TCV1] line 17: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 18: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 19: Dynamic link control was parsed but is not executed by steady-state STACI.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_tcv_position_import" classname="epanet_tcv_position_import" time="0.00859079" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][CONTROLS][TCV1] line 17: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 18: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 19: Dynamic link control was parsed but is not executed by steady-state STACI.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_tcv_minor_loss_import" classname="epanet_tcv_minor_loss_import" time="0.00782521" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][CONTROLS][TCV1] line 17: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 18: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 19: Dynamic link control was parsed but is not executed by steady-state STACI.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_tcv_setting" classname="epanet_modify_tcv_setting" time="0.00770325" status="run">
+		<properties/>
+		<system-out>
+Adatmodositas
+
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][CONTROLS][TCV1] line 17: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 18: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 19: Dynamic link control was parsed but is not executed by steady-state STACI.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hosc...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_tcv_setting_roundtrip" classname="epanet_modify_tcv_setting_roundtrip" time="0.00828108" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-tcv-modified.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-tcv-modified.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][CONTROLS][TCV1] line 17: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 18: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][CONTROLS][TCV1] line 19: Dynamic link control was parsed but is not executed by steady-state STACI.
+
+ ready.
+
+ Trying to delete previous logfile /Users/h...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_pipe_minor_loss" classname="epanet_modify_pipe_minor_loss" time="0.00855654" status="run">
+		<properties/>
+		<system-out>
+Adatmodositas
+
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_node_metadata.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_pipe_minor_loss_roundtrip" classname="epanet_modify_pipe_minor_loss_roundtrip" time="0.00823113" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-minor-loss-modified.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-minor-loss-modified.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 3
+  preserved demand components: 3
+  preserved initial quality values: 2
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][OPTIONS][QUALITY] line 39: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][PATTERNS] line 26: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/Git...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_power_pump_speed_import" classname="epanet_power_pump_speed_import" time="0.00792525" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 24: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting node/edge data...
+	element_ID  : PWR
+	property_ID : base_speed
+	value       : 0.8
+	The value was also saved to tmp.dat.
+
+
+Timin...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_head_pump_metadata_import" classname="epanet_head_pump_metadata_import" time="0.00765225" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 24: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting node/edge data...
+	element_ID  : PHEAD
+	property_ID : speed_pattern_length
+	value       : 3
+	The value was also saved to tmp.da...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_one_point_head_pump_import" classname="epanet_one_point_head_pump_import" time="0.00759571" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 24: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting node/edge data...
+	element_ID  : PONE
+	property_ID : head_curve_points
+	value       : 1
+	The value was also saved to tmp.dat.
+
+...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_numeric_pump_status_import" classname="epanet_numeric_pump_status_import" time="0.00844179" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 24: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting node/edge data...
+	element_ID  : PONE
+	property_ID : speed
+	value       : 0.9
+	The value was also saved to tmp.dat.
+
+
+Timing:
+=...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_power_pump_efficiency_import" classname="epanet_power_pump_efficiency_import" time="0.00781525" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 24: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting node/edge data...
+	element_ID  : PWR
+	property_ID : efficiency_curve_points
+	value       : 3
+	The value was also saved to tmp.d...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_pump_speed_pattern_eps" classname="epanet_pump_speed_pattern_eps" time="0.011274" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp
+  units: LPS
+  imported STACI nodes: 4
+  imported STACI elements: 4
+  preserved demand components: 3
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_pumps.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 3 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-pump-eps.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-pump-eps.meta.json and SI CSV files.
+
+Timing:
+============================
+	 Reading...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_pump_speed_pattern_results" classname="epanet_pump_speed_pattern_results" time="0.00601192" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_inp_import" classname="epanet_inp_import" time="0.00798879" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 3
+  preserved demand components: 2
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][CONTROLS][Pump1] line 25: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 22: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp.ros... file successfully deleted.
+ ready.
+
+
+Element list is in...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_export_spr" classname="epanet_export_spr" time="0.0204451" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/anytown_1med.spr
+
+ Loading system... ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/anytown_1med.spr.ros... file successfully deleted.
+ ready.
+WARNING [EPANET][EXPORT][POOL62]: tank minimum and maximum levels were inferred.
+WARNING [EPANET][EXPORT][POOL220]: tank minimum and maximum levels were inferred.
+EPANET export: wrote /Users/hoscsaba/Documents/GitHub/staci/build/anytown-export.inp using metric LPS units.
+
+Timing:
+============================
+	 Reading data files   : 0.012 sec  (99.6 %)
+	 Building the system  : 0.000 sec  ( 0.4 %)
+	 Number cranching     : 0.000 sec  ( 0.0 %)
+	 Writing result files : 0.000 sec  ( 0.0 %)
+	---------------------------------------------
+	 Overall        ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_export_roundtrip" classname="epanet_export_roundtrip" time="0.00840629" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/build/anytown-export.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/build/anytown-export.inp
+  units: LPS
+  imported STACI nodes: 23
+  imported STACI elements: 44
+  preserved demand components: 21
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 3
+WARNING [EPANET][OPTIONS][QUALITY] line 115: A steady INP import applies first-order reactions and CONCEN sources at the initial hydraulic snapshot; time-dependent quality requires EPS.
+WARNING [EPANET][TANKS][NODE210] line 36: Imported as a fixed boundary at its initial level; min/max level, volume curve, and dynamic storage are not simulated by steady-state STACI.
+WARNING [EPANET][TANKS][NODE204] line 37: ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_metadata_export" classname="epanet_metadata_export" time="0.0130072" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_metadata_roundtrip.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_metadata_roundtrip.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 1
+WARNING [EPANET][PATTERNS] line 61: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_metadata_roundtrip.inp.ros... file successfully deleted.
+ ready.
+
+Timing:
+============================
+	 Reading data files   : 0.001 sec  (94.6 %)
+	 Building the s...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_metadata_roundtrip" classname="epanet_metadata_roundtrip" time="0.00502846" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_modify_inp" classname="epanet_modify_inp" time="0.00753625" status="run">
+		<properties/>
+		<system-out>
+Adatmodositas
+
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 3
+  preserved demand components: 2
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][CONTROLS][Pump1] line 25: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 22: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp.ros... file successfully deleted.
+ ready.
+
+
+ele...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_roundtrip" classname="epanet_modify_roundtrip" time="0.00793733" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-modified.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-modified.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 3
+  preserved demand components: 2
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][CONTROLS][Pump1] line 25: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 22: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/build/epanet-modified.inp.ros... file successfully deleted.
+ ready.
+
+
+ Getting ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_patterned_demand" classname="epanet_modify_patterned_demand" time="0.00799725" status="run">
+		<properties/>
+		<system-out>
+Adatmodositas
+
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 3
+  preserved demand components: 2
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][CONTROLS][Pump1] line 25: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 22: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_smoke.inp.ros... file successfully deleted.
+ ready.
+
+
+ele...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_modify_patterned_demand_roundtrip" classname="epanet_modify_patterned_demand_roundtrip" time="0.00769521" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:24:12 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-demand-modified.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-demand-modified.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 3
+  preserved demand components: 2
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 2
+WARNING [EPANET][CONTROLS][Pump1] line 25: Dynamic link control was parsed but is not executed by steady-state STACI.
+WARNING [EPANET][PATTERNS] line 22: All multipliers are retained; only the first is applied to the imported steady-state snapshot.
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/build/epanet-demand-modified.inp.ros... file successfully deleted...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_extended_period_simulation" classname="epanet_extended_period_simulation" time="0.0118611" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 5
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 1
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_eps_smoke.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 3 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-eps-result.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-eps-result.meta.json and SI CSV files.
+
+Timing:
+======================...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_extended_period_results" classname="epanet_extended_period_results" time="0.0325729" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_simple_controls_simulation" classname="epanet_simple_controls_simulation" time="0.0131897" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_controls.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_controls.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 7
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_controls.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 33 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-controls-result.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-controls-result.meta.json and SI CSV files.
+
+Timing:
+==============...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_simple_controls_results" classname="epanet_simple_controls_results" time="0.00571346" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_rule_controls_simulation" classname="epanet_rule_controls_simulation" time="0.015676" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_rules.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_rules.inp
+  units: LPS
+  imported STACI nodes: 3
+  imported STACI elements: 17
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_rules.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 10 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-rules-result.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-rules-result.meta.json and SI CSV files.
+
+Timing:
+============================...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_rule_controls_results" classname="epanet_rule_controls_results" time="0.00599808" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_volume_curve_simulation" classname="epanet_volume_curve_simulation" time="0.0141187" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_volume_curve.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_volume_curve.inp
+  units: CMH
+  imported STACI nodes: 3
+  imported STACI elements: 4
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_volume_curve.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 5 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-volume-curve-result.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-volume-curve-result.meta.json and SI CSV files.
+
+Tim...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_volume_curve_results" classname="epanet_volume_curve_results" time="0.00614217" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="epanet_tcv_controls_simulation" classname="epanet_tcv_controls_simulation" time="0.0113253" status="run">
+		<properties/>
+		<system-out>
+======================================
+ STACI v.2.0
+ (c) BME Dept. of Hydrodynamic Systems
+ (c) C. Hos (cshos@hds.bme.hu)
+ info: www.hds.bme.hu\staci_web
+======================================
+
+ date: Wed Dec  9 18:23:45 2026
+
+ input file: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+
+ Loading system...
+EPANET import: /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp
+  units: LPS
+  imported STACI nodes: 2
+  imported STACI elements: 2
+  preserved demand components: 1
+  preserved initial quality values: 0
+  preserved reservoir head patterns: 0
+  compatibility warnings: 0
+
+ ready.
+
+ Trying to delete previous logfile /Users/hoscsaba/Documents/GitHub/staci/tests/epanet_tcv.inp.ros... file successfully deleted.
+ ready.
+
+EPANET EPS complete: 4 hydraulic states, 0 failed states.
+Results: /Users/hoscsaba/Documents/GitHub/staci/build/epanet-tcv-result.h5, /Users/hoscsaba/Documents/GitHub/staci/build/epanet-tcv-result.meta.json and SI CSV files.
+
+Timing:
+============================
+	 Reading d...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_tcv_controls_results" classname="epanet_tcv_controls_results" time="0.00560837" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="flushing_plan" classname="flushing_plan" time="0.00742246" status="run">
+		<properties/>
+		<system-out>Greedy ranking and transport graph checks passed
+</system-out>
+	</testcase>
+	<testcase name="flushing_outlet_law" classname="flushing_outlet_law" time="0.00751304" status="run">
+		<properties/>
+		<system-out>Hydrant law, Jacobian, scaling and active-set checks passed
+</system-out>
+	</testcase>
+	<testcase name="calibration_state_and_measurements" classname="calibration_state_and_measurements" time="1.28852" status="run">
+		<properties>
+			<property name="cmake_labels" value="calibration;integration"/>
+		</properties>
+		<system-out>PASS: multi-period calibration and numeric CSV validation
+</system-out>
+	</testcase>
+	<testcase name="calibration_anytown_example" classname="calibration_anytown_example" time="0.880113" status="run">
+		<properties>
+			<property name="cmake_labels" value="calibration;example;integration"/>
+		</properties>
+		<system-out>PASS: Anytown regeneration, two selected diameters, three periods and source preservation
+</system-out>
+	</testcase>
+	<testcase name="split_topology_only" classname="split_topology_only" time="0.394685" status="run">
+		<properties>
+			<property name="cmake_labels" value="integration;split;topology"/>
+		</properties>
+		<system-out>Topology-only split checks passed
+</system-out>
+	</testcase>
+	<testcase name="solver_options" classname="solver_options" time="4.6742" status="run">
+		<properties>
+			<property name="cmake_labels" value="cli;convergence;hydraulics;integration"/>
+		</properties>
+		<system-out>PASS common options for all four applications; invalid values rejected; ky16 25/25 default frames; strict and iteration overrides effective.
+</system-out>
+	</testcase>
+	<testcase name="application_diagnostics" classname="application_diagnostics" time="0.488299" status="run">
+		<properties>
+			<property name="cmake_labels" value="cli;diagnostics;gui;integration"/>
+		</properties>
+		<system-out>46 shared-file runs verified, including concurrent writers, warnings, errors and partial results.
+</system-out>
+	</testcase>
+	<testcase name="json_auxiliary_inputs" classname="json_auxiliary_inputs" time="7.53422" status="run">
+		<properties>
+			<property name="cmake_labels" value="cli;integration;json"/>
+		</properties>
+		<system-out>PASS: XML/JSON optimizer equivalence, JSON measurements/defaults/initial values and input diagnostics.
+</system-out>
+	</testcase>
+	<testcase name="pressure_anchor_all_modules" classname="pressure_anchor_all_modules" time="0.166567" status="run">
+		<properties>
+			<property name="cmake_labels" value="calibration;epanet;hydraulics;integration;quality;split;water_age"/>
+		</properties>
+		<system-out>PASS zero-flow pressure anchor in hydraulics, residence time, steady quality, split and calibration
+</system-out>
+	</testcase>
+	<testcase name="epanet_hydraulic_diagnostics" classname="epanet_hydraulic_diagnostics" time="0.313396" status="run">
+		<properties>
+			<property name="cmake_labels" value="compatibility;epanet;hydraulics"/>
+		</properties>
+		<system-out>PASS unknown_node
+PASS bad_number
+PASS zero_diameter
+PASS negative_length
+PASS duplicate_node
+PASS duplicate_link
+PASS unknown_units
+PASS unsupported_headloss
+PASS pda
+PASS emitter
+PASS emitter_unknown
+PASS emitter_nan
+PASS emitter_exponent
+PASS pda_range
+PASS unknown_section
+PASS disconnected
+PASS missing_curve
+PASS gpv_nan
+PASS gpv_duplicate
+PASS gpv_decreasing
+PASS gpv_missing
+PASS fcv_negative
+PASS fcv_nan
+PASS independent_namespaces
+PASS zero emitter 0
+PASS zero emitter 0.0
+PASS zero emitter 0e0
+PASS stopped pump / empty tank supply diagnostic
+28 diagnostic/namespace/emitter/supply checks passed
+</system-out>
+	</testcase>
+	<testcase name="python_cli_adapter" classname="python_cli_adapter" time="0.105" status="run">
+		<properties>
+			<property name="cmake_labels" value="diagnostics;integration;python"/>
+		</properties>
+		<system-out>PASS: Python adapter steady/EPS success, bad input, Unicode-safe argument arrays and timeout.
+</system-out>
+	</testcase>
+	<testcase name="epanet_infeasible_valve_diagnostics" classname="epanet_infeasible_valve_diagnostics" time="0.64226" status="run">
+		<properties>
+			<property name="cmake_labels" value="diagnostics;epanet;hydraulics;valves"/>
+		</properties>
+		<system-out>PASS: isolated PRV warnings, undefined heads and convergence status verified; remaining valve/pump conflicts rejected at both tolerances.
+</system-out>
+	</testcase>
+	<testcase name="public_epanet_reference" classname="public_epanet_reference" time="11.5529" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;public_networks;reference"/>
+		</properties>
+		<system-out>STACI public EPANET steady-snapshot report
+Total: 97; regression failures: 0
+Outcomes: solved=89, compatibility=2, nonconvergence=6, unexpected_failure=0, timeout=0, integrity_error=0
+Reference outcomes: invalid_input=3, match=88, reference_numerical_failure=6
+PASS wntr/examples/data/coastal_ky4.inp: solved
+PASS wntr/examples/networks/Net1.inp: solved
+PASS wntr/examples/networks/Net2.inp: solved
+PASS wntr/examples/networks/Net3.inp: solved
+PASS wntr/examples/networks/Net6.inp: solved
+PASS wntr/examples/networks/ky10.inp: solved
+PASS wntr/examples/networks/ky4.inp: solved
+PASS wntr/wntr/tests/data_for_testing/wn1.inp: solved
+PASS wntr/wntr/tests/data_for_testing/wn2.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Anytown.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Anytown_multipointcurves.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Awumah_layout1.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Awumah_layout8.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/CCWI17-HermanMahm...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="epanet_eps_chemical_reference" classname="epanet_eps_chemical_reference" time="0.27252" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;eps;quality;reference"/>
+		</properties>
+		<system-out>{"network": "wntr/examples/networks/Net1.inp", "compared_frames": 25, "hydraulic_failure_count": 0, "outcome": "hydraulic_match", "quality_outcome": "match", "seconds": 0.03}
+{"network": "wntr/examples/networks/Net2.inp", "compared_frames": 56, "hydraulic_failure_count": 0, "outcome": "hydraulic_match", "quality_outcome": "match", "seconds": 0.11}
+{"network": "owa/msx-examples/Net2-CL2/net2-cl2.inp", "compared_frames": 56, "hydraulic_failure_count": 0, "outcome": "hydraulic_match", "quality_outcome": "match", "seconds": 0.08}
+</system-out>
+	</testcase>
+	<testcase name="epanet_eps_check_valve_reference" classname="epanet_eps_check_valve_reference" time="0.0726763" status="run">
+		<properties>
+			<property name="cmake_labels" value="check_valve;epanet;eps;hydraulics;reference"/>
+		</properties>
+		<system-out>{"network": "owa/epanet-tests/network_one/NET1cv.inp", "compared_frames": 1, "hydraulic_failure_count": 0, "outcome": "hydraulic_match", "quality_outcome": "not_configured", "seconds": 0.03}
+</system-out>
+	</testcase>
+	<testcase name="epanet_physical_models" classname="epanet_physical_models" time="1.35655" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;physical_model;pumps;reference"/>
+		</properties>
+		<system-out>PASS adapted Anytown: default/strict EPANET agreement; at least 1441 hydraulic states, positive pressure and tank limits.
+PASS 12 zero-speed HEAD/POWER independent cases, including restart/shutdown, status and patterns.
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_valves" classname="epanet_reference_valves" time="0.944019" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;reference;valves"/>
+		</properties>
+		<system-out>PASS 62 valve/reference cases across all ten EPANET flow units, export round trips and 9 EPS controlled snapshots.
+</system-out>
+	</testcase>
+	<testcase name="epanet_pressure_elements" classname="epanet_pressure_elements" time="1.6827" status="run">
+		<properties>
+			<property name="cmake_labels" value="emitters;epanet;hydraulics;pda;reference;valves"/>
+		</properties>
+		<system-out>PASS 75 PSV/PBV/emitter/PDA scenarios and 75 INP export round trips.
+PASS 6 emitter/PDA EPS report frames against EPANET.
+</system-out>
+	</testcase>
+	<testcase name="epanet_reference_units" classname="epanet_reference_units" time="0.231479" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;reference;units"/>
+		</properties>
+		<system-out>PASS 16 EPANET unit/pipe/pattern/legacy cases and deliberate wrong-result rejection checks.
+</system-out>
+	</testcase>
+	<testcase name="public_epanet_networks" classname="public_epanet_networks" time="2.85683" status="run">
+		<properties>
+			<property name="cmake_labels" value="compatibility;epanet;hydraulics;public_networks"/>
+		</properties>
+		<system-out>STACI public EPANET steady-snapshot report
+Total: 97; regression failures: 0
+Outcomes: solved=92, compatibility=2, nonconvergence=3, unexpected_failure=0, timeout=0, integrity_error=0
+Reference outcomes: not_checked=97
+PASS wntr/examples/data/coastal_ky4.inp: solved
+PASS wntr/examples/networks/Net1.inp: solved
+PASS wntr/examples/networks/Net2.inp: solved
+PASS wntr/examples/networks/Net3.inp: solved
+PASS wntr/examples/networks/Net6.inp: solved
+PASS wntr/examples/networks/ky10.inp: solved
+PASS wntr/examples/networks/ky4.inp: solved
+PASS wntr/wntr/tests/data_for_testing/wn1.inp: solved
+PASS wntr/wntr/tests/data_for_testing/wn2.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Anytown.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Anytown_multipointcurves.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Awumah_layout1.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/Awumah_layout8.inp: solved
+PASS wntr/wntr/tests/networks_for_testing/CCWI17-HermanMahmoud.inp: solved
+PASS wntr/wntr/tests/netwo...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="static_validation" classname="static_validation" time="0.678704" status="run">
+		<properties>
+			<property name="cmake_labels" value="regression;release;statistics;validation"/>
+		</properties>
+		<system-out>PASS staci_validate: static statistics, units, references, topology, profiles and unchanged S24_V3
+</system-out>
+	</testcase>
+	<testcase name="flushing_worked_example" classname="flushing_worked_example" time="0.0466089" status="run">
+		<properties/>
+		<system-out>Worked flushing example: reference plan, independent hydraulics and exports passed
+</system-out>
+	</testcase>
+	<testcase name="epanet_event_timing" classname="epanet_event_timing" time="0.353661" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;eps;hydraulics;regression;release"/>
+		</properties>
+		<system-out>Event timing: 4 off-grid schedules, 8 rounded tank-limit cases and 2 reopening cases passed
+</system-out>
+	</testcase>
+	<testcase name="quality_general_epanet" classname="quality_general_epanet" time="0.091726" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;quality;regression;release"/>
+		</properties>
+		<system-out>PASS native EPANET / schema 4 water_age: max settled-outlet difference 2.5041171 s
+PASS native EPANET / schema 4 chlorine: max settled-outlet difference 2.9536073e-05 mg/L
+    Maximum Trials .................... 200
+</system-out>
+	</testcase>
+	<testcase name="quality_general" classname="quality_general" time="1.12327" status="run">
+		<properties>
+			<property name="cmake_labels" value="multispecies;quality;regression;release"/>
+		</properties>
+		<system-out>PASS: 42 controls, multispecies reactions, thesis reference, transfer/dispersion conservation, unequal pipe steps, valve, tank and validator rejection cases
+</system-out>
+	</testcase>
+	<testcase name="quality_transport_cache" classname="quality_transport_cache" time="0.0929882" status="run">
+		<properties>
+			<property name="cmake_labels" value="eps;quality;regression;release"/>
+		</properties>
+		<system-out>PASS: cached ageing, decay rebasing and stagnant-growth overflow diagnostics
+</system-out>
+	</testcase>
+	<testcase name="rule_numeric_tolerance" classname="rule_numeric_tolerance" time="0.521477" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;regression;release;rules"/>
+		</properties>
+		<system-out>Numeric RULE tolerance: 30 SI/US threshold cases and 8 exact-time cases passed
+</system-out>
+	</testcase>
+	<testcase name="pump_initial_status" classname="pump_initial_status" time="0.327151" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;pumps;regression;release"/>
+		</properties>
+		<system-out>Pump initial STATUS order checks passed in hydraulic, EPS and steady quality modes
+</system-out>
+	</testcase>
+	<testcase name="valve_control_alias" classname="valve_control_alias" time="0.083828" status="run">
+		<properties>
+			<property name="cmake_labels" value="epanet;hydraulics;regression;release;valves"/>
+		</properties>
+		<system-out>VALVE alias: settings, off-grid events and two-day clock recurrence passed
+</system-out>
+	</testcase>
+	<testcase name="isolated_hydraulics" classname="isolated_hydraulics" time="0.226434" status="run">
+		<properties>
+			<property name="cmake_labels" value="hydraulics;regression;release"/>
+		</properties>
+		<system-out>Isolated hydraulic checks passed
+</system-out>
+	</testcase>
+	<testcase name="quality_control" classname="quality_control" time="1.15555" status="run">
+		<properties>
+			<property name="cmake_labels" value="json;quality;regression;release"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="s24_v3_quality_control" classname="s24_v3_quality_control" time="0.549495" status="run">
+		<properties>
+			<property name="cmake_labels" value="json;quality;regression;release"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="age_modes" classname="age_modes" time="0.150196" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;regression;release;water_age"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="s24_v3_age" classname="s24_v3_age" time="0.144611" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;regression;release;water_age"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="tracer_modes" classname="tracer_modes" time="0.1926" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;regression;release;tracer"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="s24_v3_tracer" classname="s24_v3_tracer" time="0.145134" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;regression;release;tracer"/>
+		</properties>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="s24_v3_hydraulics" classname="s24_v3_hydraulics" time="0.102434" status="run">
+		<properties>
+			<property name="cmake_labels" value="hydraulics;regression;release;s24_v3"/>
+		</properties>
+		<system-out>S24_V3 hydraulics release regression passed
+</system-out>
+	</testcase>
+	<testcase name="s24_v3_flushing" classname="s24_v3_flushing" time="0.265436" status="run">
+		<properties>
+			<property name="cmake_labels" value="flushing;regression;release;s24_v3"/>
+		</properties>
+		<system-out>S24_V3 flushing release regression passed
+</system-out>
+	</testcase>
+	<testcase name="suite_isolation" classname="suite_isolation" time="0.189468" status="run">
+		<properties>
+			<property name="cmake_labels" value="calibration;flushing;hydraulics;regression;release"/>
+		</properties>
+		<system-out>PASS shared isolation warning in hydraulics, age, quality, EPS, split, calibration and flushing
+</system-out>
+	</testcase>
+	<testcase name="s24_v3_calibration" classname="s24_v3_calibration" time="0.202733" status="run">
+		<properties>
+			<property name="cmake_labels" value="calibration;regression;release;s24_v3"/>
+		</properties>
+		<system-out>S24_V3 calibration release regression passed
+</system-out>
+	</testcase>
+	<testcase name="split_demand_balance" classname="split_demand_balance" time="0.633" status="run">
+		<properties>
+			<property name="cmake_labels" value="partition;regression;release"/>
+		</properties>
+		<system-out>Demand balance checks passed
+</system-out>
+	</testcase>
+	<testcase name="split_cut_modes" classname="split_cut_modes" time="1.42512" status="run">
+		<properties>
+			<property name="cmake_labels" value="partition;regression;release"/>
+		</properties>
+		<system-out>Partition cut mode checks passed
+</system-out>
+	</testcase>
+	<testcase name="s24_v3_partition" classname="s24_v3_partition" time="0.485262" status="run">
+		<properties>
+			<property name="cmake_labels" value="partition;regression;release;s24_v3"/>
+		</properties>
+		<system-out>first boundary links: 6
+repeat boundary links: 6
+valves-only boundary links: 6
+first-demand boundary links: 9
+valves-only-demand boundary links: 5
+S24_V3 partition release regression passed
+</system-out>
+	</testcase>
+	<testcase name="flushing_valves" classname="flushing_valves" time="0.314716" status="run">
+		<properties/>
+		<system-out>Flushing valve checks passed
+</system-out>
+	</testcase>
+	<testcase name="flushing_scenarios" classname="flushing_scenarios" time="0.45649" status="run">
+		<properties/>
+		<system-out>Flushing end-to-end checks passed
+</system-out>
+	</testcase>
+	<testcase name="quality_temporal" classname="quality_temporal" time="2.00233" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;temporal"/>
+		</properties>
+		<system-out>[
+  {
+    "tolerance": 0.01,
+    "max_error": 6.307799346402798e-05,
+    "elapsed_s": 0.04407737499968789,
+    "accepted": 375,
+    "rejected": 5
+  },
+  {
+    "tolerance": 0.001,
+    "max_error": 6.528802959565594e-06,
+    "elapsed_s": 0.22922741600086738,
+    "accepted": 2864,
+    "rejected": 5
+  },
+  {
+    "tolerance": 0.0001,
+    "max_error": 6.765093055471905e-07,
+    "elapsed_s": 1.5614227499991102,
+    "accepted": 20436,
+    "rejected": 5
+  },
+  {
+    "case": "coupled_without_outer",
+    "elapsed_s": 0.013889084000766161,
+    "max_error": 0.020477891512366883
+  },
+  {
+    "case": "stiff",
+    "elapsed_s": 0.029198124999311403,
+    "cells": [
+      [
+        0.0,
+        1.0000000000022848
+      ],
+      [
+        0.0,
+        1.0000000000022848
+      ]
+    ],
+    "accepted": 1,
+    "rejected": 0
+  },
+  {
+    "case": "nonlinear",
+    "elapsed_s": 0.05144470900086162,
+    "max_error": 6.956952086287216e-08
+  },
+  {
+    "case": "reaction_only_without_outer",
+    "elapsed_s": 0.024452792000374757,
+    "max_...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="quality_spatial" classname="quality_spatial" time="0.158963" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;spatial"/>
+		</properties>
+		<system-out>[
+  {
+    "case": "coarse",
+    "error_L1": 27.76800191285745,
+    "elapsed_s": 0.014198625000062748,
+    "final_cells": 8,
+    "steps": 80,
+    "refined": 0,
+    "coarsened": 0,
+    "mass_defect": 0.0
+  },
+  {
+    "case": "fine",
+    "error_L1": 3.0012254072284956,
+    "elapsed_s": 0.013388958001087303,
+    "final_cells": 128,
+    "steps": 164,
+    "refined": 0,
+    "coarsened": 0,
+    "mass_defect": 0.0
+  },
+  {
+    "case": "adaptive",
+    "error_L1": 3.7123011155379517,
+    "elapsed_s": 0.013957167000626214,
+    "final_cells": 128,
+    "steps": 192,
+    "refined": 4,
+    "coarsened": 0,
+    "mass_defect": 6.975736996017264e-17
+  },
+  {
+    "case": "smooth_fixed",
+    "error_L1": 2.0550228185811648e-13,
+    "elapsed_s": 0.012992334000955452,
+    "final_cells": 128,
+    "steps": 163,
+    "refined": 0,
+    "coarsened": 0,
+    "mass_defect": 0.0
+  },
+  {
+    "case": "smooth_adaptive",
+    "error_L1": 0.0,
+    "elapsed_s": 0.013619624998682411,
+    "final_cells": 2,
+    "steps": 85,
+    "refined": 0,
+    "coars...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+	<testcase name="quality_accuracy" classname="quality_accuracy" time="0.186926" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;validation"/>
+		</properties>
+		<system-out>PASS: automatic defaults, species overrides, invalid inputs, resolved output, unit-consistent reactions.
+</system-out>
+	</testcase>
+	<testcase name="quality_flux_ledger" classname="quality_flux_ledger" time="0.00223754" status="run">
+		<properties/>
+		<system-out></system-out>
+	</testcase>
+	<testcase name="quality_components" classname="quality_components" time="2.09364" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;regression;release;temporal"/>
+		</properties>
+		<system-out>reference difference 0.8967488453721353 largest component pipes 1
+reference difference 0.038185567243687046 largest component pipes 1
+reference difference 0.0 largest component pipes 1
+reference difference 0.00010535018029520643 largest component pipes 1
+reference difference 0.0 largest component pipes 2
+reference difference 0.07525059992207161 largest component pipes 1
+PASS 14 component/reference runs; conservation, feedback, dispersion and age
+</system-out>
+	</testcase>
+	<testcase name="quality_pipe_local" classname="quality_pipe_local" time="0.120011" status="run">
+		<properties>
+			<property name="cmake_labels" value="quality;temporal"/>
+		</properties>
+		<system-out>[
+  {
+    "case": "local",
+    "seconds": 0.014238249999834807,
+    "local_windows": 1,
+    "fallback_windows": 0,
+    "accepted": 921,
+    "rejected": 7,
+    "pipe_steps": {
+      "P0": 1712,
+      "P1": 116,
+      "P2": 4,
+      "P3": 6,
+      "P4": 4
+    }
+  },
+  {
+    "case": "reference",
+    "seconds": 0.019249875000241445,
+    "local_windows": 0,
+    "fallback_windows": 0,
+    "accepted": 881,
+    "rejected": 3,
+    "pipe_steps": {
+      "P0": 1762,
+      "P1": 1762,
+      "P2": 1762,
+      "P3": 1762,
+      "P4": 1762
+    }
+  },
+  {
+    "case": "local_reference_difference",
+    "max_node_difference": 0.0319327684471975
+  },
+  {
+    "case": "reverse",
+    "seconds": 0.014336333999381168,
+    "local_windows": 1,
+    "fallback_windows": 0,
+    "accepted": 921,
+    "rejected": 7,
+    "pipe_steps": {
+      "P0": 1712,
+      "P1": 116,
+      "P2": 4,
+      "P3": 6,
+      "P4": 4
+    }
+  },
+  {
+    "case": "dispersion",
+    "seconds": 0.01443387499966775,
+    "local_windows": 1,
+    "fallback_windows": 0,
+   ...
+[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]
+</system-out>
+	</testcase>
+</testsuite>

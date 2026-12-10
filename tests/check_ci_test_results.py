@@ -16,7 +16,7 @@ REQUIRED_REFERENCE_TESTS = {
 }
 
 
-REQUIRED_RELEASE_TESTS = {'static_validation', 'quality_control', 's24_v3_quality_control', 'age_transport', 'age_modes', 's24_v3_age', 'tracer_transport', 'tracer_modes', 's24_v3_tracer', 'suite_isolation', 's24_v3_calibration', 's24_v3_hydraulics', 'isolated_hydraulics', 's24_v3_flushing', 's24_v3_partition', 'split_cut_modes', 'split_demand_balance'}
+REQUIRED_RELEASE_TESTS = {'quality_examples', 'quality_equilibrium', 'quality_chains', 'quality_components', 'quality_pipe_local', 'quality_flux_ledger', 'quality_accuracy', 'quality_spatial', 'quality_temporal', 'quality_general_epanet', 'quality_general', 'quality_transport_cache', 'static_validation', 'quality_control', 's24_v3_quality_control', 'age_transport', 'age_modes', 's24_v3_age', 'tracer_transport', 'tracer_modes', 's24_v3_tracer', 'suite_isolation', 's24_v3_calibration', 's24_v3_hydraulics', 'isolated_hydraulics', 's24_v3_flushing', 's24_v3_partition', 'split_cut_modes', 'split_demand_balance'}
 
 def check_report(path):
     cases = ET.parse(path).getroot().findall('.//testcase')

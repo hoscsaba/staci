@@ -16,7 +16,8 @@ Pushing a tag whose name starts with `v` also runs the workflow.
 
 Linux and macOS are packaged as `.tar.gz` files so the executable permission is
 preserved. Windows is packaged as a `.zip` file. Each archive contains an
-installed `staci`, `staci_validate`, `staci_flush`, `staci_calibrate`, and `staci_split` executables in `bin/`
+installed `staci`, `staci_validate`, `staci_quality_validate`, `staci_flush`,
+`staci_calibrate`, and `staci_split` executables in `bin/`
 (with `.exe` suffixes on Windows) and this README. The Windows archive also
 includes the vcpkg-provided runtime DLLs required by the executables.
 
@@ -25,3 +26,7 @@ Boost, Eigen3, and igraph runtimes to be installed on the target computer.
 HDF5 provides the chunked EPS result file. If shared runtime dependencies are
 not suitable for a release, build on the target system using the instructions
 in the repository README.
+
+Version tags (`v2.0.0`, for example) build and test all three platforms. Only
+after every platform succeeds does the workflow assemble a draft GitHub Release
+with the archives and release notes. Review the draft before publishing.

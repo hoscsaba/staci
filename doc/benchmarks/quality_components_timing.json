@@ -1,0 +1,11 @@
+{
+  "status": "complete",
+  "exit_code": 0,
+  "wall_s": 72.61253000000033,
+  "binary_sha256": "a6b15e489ed3081d1683236d1c6743b69ade5035d45b4eb271e8135617e48cfe",
+  "input_sha256": "fac164bb8b4b1e296be89c1b5f3bec625414502c5aed0e633070b69bbca621da",
+  "duration_s": 3600,
+  "source": "BUL_AJH_gh",
+  "settings": "solver omitted: automatic spatial and temporal control, default tracer absolute tolerance 0.1 percentage points",
+  "wall_limit_s": 600
+}

@@ -1,0 +1,363 @@
+[
+  {
+    "case": "mix-equilibrium-tracer",
+    "species": "tracer",
+    "max_error": 6.239952767828072e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-equilibrium-tracer-legacy",
+    "species": "tracer",
+    "max_error": 6.239952696773798e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-equilibrium-water_age",
+    "species": "water_age",
+    "max_error": 0.006711367766456533,
+    "native_last_hour_drift": 0.0,
+    "limit": 2.0
+  },
+  {
+    "case": "mix-equilibrium-water_age-legacy",
+    "species": "water_age",
+    "max_error": 0.006711367766456533,
+    "native_last_hour_drift": 0.0,
+    "limit": 2.0
+  },
+  {
+    "case": "mix-equilibrium-chlorine",
+    "species": "chlorine",
+    "max_error": 1.933650782715013e-06,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-equilibrium-chlorine-legacy",
+    "species": "chlorine",
+    "max_error": 1.6121118839862447e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-equilibrium-multi",
+    "species": "tracer",
+    "max_error": 6.23995411785927e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-equilibrium-multi",
+    "species": "water_age",
+    "max_error": 0.006711367767138654,
+    "native_last_hour_drift": 0.0,
+    "limit": 2.0
+  },
+  {
+    "case": "mix-equilibrium-multi",
+    "species": "chlorine",
+    "max_error": 4.654619066846166e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "mix-steady-tracer",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.24212307328537408,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 6.239945946617809e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "mix-steady-tracer-legacy",
+    "species": "tracer",
+    "max_node_time_mean_error": 5.693956835806091e-07,
+    "max_instantaneous_error": 6.239952696773798e-07,
+    "final_max_error": 6.239952696773798e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "mix-steady-water_age",
+    "species": "water_age",
+    "max_node_time_mean_error": 0.7346125365367837,
+    "max_instantaneous_error": 10.6454205215407,
+    "final_max_error": 0.6651491306923845,
+    "limit": 12.0
+  },
+  {
+    "case": "mix-steady-water_age-legacy",
+    "species": "water_age",
+    "max_node_time_mean_error": 0.09299389440316493,
+    "max_instantaneous_error": 0.500000000002558,
+    "final_max_error": 0.0067113677639554226,
+    "limit": 12.0
+  },
+  {
+    "case": "mix-steady-chlorine",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.005932932475985276,
+    "max_instantaneous_error": 0.21897268960751803,
+    "final_max_error": 1.0432160876483465e-05,
+    "limit": 0.01
+  },
+  {
+    "case": "mix-steady-chlorine-legacy",
+    "species": "chlorine",
+    "max_node_time_mean_error": 1.9950434190211623e-06,
+    "max_instantaneous_error": 2.43139820355065e-06,
+    "final_max_error": 2.43139820210736e-06,
+    "limit": 0.01
+  },
+  {
+    "case": "mix-steady-multi-R1",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.24212569665943512,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 6.239945946617809e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "mix-steady-multi-R2",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.3445530759294407,
+    "max_instantaneous_error": 22.214363017887763,
+    "final_max_error": 6.239962928589193e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "varying-eps-tracer",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.2421228231300155,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 2.735437476530933e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "varying-eps-tracer-legacy",
+    "species": "tracer",
+    "max_node_time_mean_error": 3.0509695599552816e-07,
+    "max_instantaneous_error": 6.239952696773798e-07,
+    "final_max_error": 2.735439181833499e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "varying-eps-water_age",
+    "species": "water_age",
+    "max_node_time_mean_error": 1.0734094174244602,
+    "max_instantaneous_error": 15.431473668864783,
+    "final_max_error": 0.656848461795903,
+    "limit": 12.0
+  },
+  {
+    "case": "varying-eps-water_age-legacy",
+    "species": "water_age",
+    "max_node_time_mean_error": 0.09291033846263701,
+    "max_instantaneous_error": 0.500000000002558,
+    "final_max_error": 0.0067113677639554226,
+    "limit": 12.0
+  },
+  {
+    "case": "varying-eps-chlorine",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.005941363024100758,
+    "max_instantaneous_error": 0.21897268960751803,
+    "final_max_error": 1.3851368919515217e-05,
+    "limit": 0.01
+  },
+  {
+    "case": "varying-eps-chlorine-legacy",
+    "species": "chlorine",
+    "max_node_time_mean_error": 3.6364077769251064e-06,
+    "max_instantaneous_error": 1.0464867755577423e-05,
+    "final_max_error": 2.4313979632983873e-06,
+    "limit": 0.01
+  },
+  {
+    "case": "varying-eps-multi-R1",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.2421254465036355,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 2.735437476530933e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "varying-eps-multi-R2",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.34455279995496796,
+    "max_instantaneous_error": 22.214363017887763,
+    "final_max_error": 2.7354464293694036e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "controlled-eps-tracer",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.5082512574257408,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 2.7351934051011995e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "controlled-eps-tracer-legacy",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.924193370678033,
+    "max_instantaneous_error": 55.45158305513765,
+    "final_max_error": 2.735200155257189e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "controlled-eps-water_age",
+    "species": "water_age",
+    "max_node_time_mean_error": 6.261504426982331,
+    "max_instantaneous_error": 341.6169478086649,
+    "final_max_error": 0.6651491303595094,
+    "limit": 12.0
+  },
+  {
+    "case": "controlled-eps-water_age-legacy",
+    "species": "water_age",
+    "max_node_time_mean_error": 0.09264009531070029,
+    "max_instantaneous_error": 0.500000000002558,
+    "final_max_error": 0.0067113677639554226,
+    "limit": 12.0
+  },
+  {
+    "case": "controlled-eps-chlorine",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.006004601495860388,
+    "max_instantaneous_error": 0.21897268960751803,
+    "final_max_error": 1.903782497081341e-05,
+    "limit": 0.01
+  },
+  {
+    "case": "controlled-eps-chlorine-legacy",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.00013080552433451011,
+    "max_instantaneous_error": 0.012036449552902284,
+    "final_max_error": 2.4313979632983873e-06,
+    "limit": 0.01
+  },
+  {
+    "case": "controlled-eps-multi-R1",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.5082538807996915,
+    "max_instantaneous_error": 19.352622350538866,
+    "final_max_error": 2.7351934051011995e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "controlled-eps-multi-R2",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.5919040809932153,
+    "max_instantaneous_error": 22.214363017887763,
+    "final_max_error": 2.7352031395366794e-07,
+    "limit": 1.0
+  },
+  {
+    "case": "tank-eps-tracer",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.007020735372989319,
+    "max_instantaneous_error": 0.22107178769257463,
+    "final_max_error": 0.0007919215313787475,
+    "limit": 1.0
+  },
+  {
+    "case": "tank-eps-tracer-legacy",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.026058591632758834,
+    "max_instantaneous_error": 0.10479727613244982,
+    "final_max_error": 0.0015072752080875773,
+    "limit": 1.0
+  },
+  {
+    "case": "tank-eps-water_age",
+    "species": "water_age",
+    "max_node_time_mean_error": 0.2792668763687333,
+    "max_instantaneous_error": 1.451930236406838,
+    "final_max_error": 0.10339398593805527,
+    "limit": 12.0
+  },
+  {
+    "case": "tank-eps-water_age-legacy",
+    "species": "water_age",
+    "max_node_time_mean_error": 1.342078694726582,
+    "max_instantaneous_error": 1.9281736401962917,
+    "final_max_error": 1.8977755201403852,
+    "limit": 12.0
+  },
+  {
+    "case": "tank-eps-chlorine",
+    "species": "chlorine",
+    "max_node_time_mean_error": 3.042669626224701e-05,
+    "max_instantaneous_error": 0.001036899022262284,
+    "final_max_error": 8.92779450956116e-06,
+    "limit": 0.01
+  },
+  {
+    "case": "tank-eps-chlorine-legacy",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.000267831312028142,
+    "max_instantaneous_error": 0.0010389596961103836,
+    "final_max_error": 3.3798998510331524e-05,
+    "limit": 0.01
+  },
+  {
+    "case": "tank-eps-multi-R1",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.007020735372989319,
+    "max_instantaneous_error": 0.22107178769257463,
+    "final_max_error": 0.0007919215313787475,
+    "limit": 1.0
+  },
+  {
+    "case": "tank-eps-multi-R2",
+    "species": "tracer",
+    "max_node_time_mean_error": 0.0035103676864946596,
+    "max_instantaneous_error": 0.11053589384628731,
+    "final_max_error": 0.00039596076568937377,
+    "limit": 1.0
+  },
+  {
+    "case": "settled-pipe",
+    "species": "water_age",
+    "max_error": 0.607342795460454,
+    "limit": 10.0
+  },
+  {
+    "case": "settled-pipe",
+    "species": "chlorine",
+    "max_error": 1.6863871928229912e-05,
+    "limit": 0.0001
+  },
+  {
+    "case": "wall-eps",
+    "species": "chlorine",
+    "max_node_time_mean_error": 0.0058968050544898195,
+    "max_instantaneous_error": 0.21780577786508792,
+    "final_max_error": 1.1001062899307357e-05,
+    "limit": 0.01
+  },
+  {
+    "case": "wall-eps-legacy",
+    "species": "chlorine",
+    "max_node_time_mean_error": 2.8147700672045048e-06,
+    "max_instantaneous_error": 3.4308807567162702e-06,
+    "final_max_error": 3.430880755495025e-06,
+    "limit": 0.01
+  },
+  {
+    "case": "wall-equilibrium",
+    "species": "chlorine",
+    "max_error": 3.723829968271808e-06,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  },
+  {
+    "case": "wall-equilibrium-legacy",
+    "species": "chlorine",
+    "max_error": 2.7145221548341425e-07,
+    "native_last_hour_drift": 0.0,
+    "limit": 0.001
+  }
+]

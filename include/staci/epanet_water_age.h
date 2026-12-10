@@ -84,6 +84,21 @@ private:
     double concentration_tolerance_;
     double quality_timestep_s_;
 
+    std::vector<double> segment_scale_, segment_offset_, segment_abs_bound_;
+    double segment_value(std::size_t e, const Segment &segment) const;
+    double stored_value(std::size_t e, double physical);
+    void normalize_segments(std::size_t e);
+    void transform_segments(std::size_t e, double multiplier, double increment);
+
+    // Per-hydraulic-interval cache; never reused across advance() calls.
+    std::vector<std::vector<std::size_t> > incident_, incoming_, outgoing_;
+    std::vector<std::size_t> order_;
+    std::vector<double> reaction_rates_, reaction_multipliers_;
+    double reaction_dt_s_ = -1.0;
+    double transport_timestep_s_ = 0.0;
+    bool reactive_ = false;
+    void prepare_transport(const std::vector<double> &link_flows_m3s);
+
     void step(double dt_s, const std::vector<double> &link_flows_m3s,
               const std::vector<double> &external_inflows_m3s,
               const std::vector<EpanetChemicalSource> &sources);

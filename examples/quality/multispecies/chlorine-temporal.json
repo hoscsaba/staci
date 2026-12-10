@@ -1,0 +1,44 @@
+{
+  "schema_version": 4,
+  "inp_name": "network.inp",
+  "case_type": "chlorine",
+  "mode": "eps",
+  "tmax_s": 86400,
+  "dt_s": 3600,
+  "output_folder": "output-temporal",
+  "transport": {
+    "advection": true,
+    "dispersion": false
+  },
+  "solver": {},
+  "model": {
+    "species": [
+      {
+        "name": "chlorine",
+        "unit": "mg/L",
+        "storage": "water_volume",
+        "initial": 1,
+        "advection": true,
+        "dispersion_m2_s": 0
+      }
+    ],
+    "parameters": {
+      "kb": {
+        "value": -1,
+        "unit": "1/day"
+      }
+    },
+    "rates": {},
+    "reactions": {
+      "chlorine": "kb*chlorine"
+    },
+    "exchanges": []
+  },
+  "boundary_conditions": [
+    {
+      "node_id": "R1",
+      "species": "chlorine",
+      "value": 1
+    }
+  ]
+}

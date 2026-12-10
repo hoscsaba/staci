@@ -1,0 +1,57 @@
+{
+  "description": "Fixed-grid temporal accuracy tests, 2026-12-09; timings are single process-wall measurements including startup and hydraulics, not Budapest network timings. Two-cell coupled test: 10 s; reaction-only tests: 1 s. Absolute errors in mg/L.",
+  "results": [
+    {
+      "tolerance": 0.01,
+      "max_error": 6.3077993464139e-05,
+      "elapsed_s": 0.07841050000024552,
+      "accepted": 375,
+      "rejected": 5
+    },
+    {
+      "tolerance": 0.001,
+      "max_error": 6.528802960037439e-06,
+      "elapsed_s": 0.4145579999999427,
+      "accepted": 2864,
+      "rejected": 5
+    },
+    {
+      "tolerance": 0.0001,
+      "max_error": 6.765093065186356e-07,
+      "elapsed_s": 2.767754791000243,
+      "accepted": 20436,
+      "rejected": 5
+    },
+    {
+      "case": "coupled_without_outer",
+      "elapsed_s": 0.02636779199974626,
+      "max_error": 0.020477891512366883
+    },
+    {
+      "case": "stiff",
+      "elapsed_s": 0.057681249999859574,
+      "cells": [
+        [
+          0.0,
+          1.0000000000022873
+        ],
+        [
+          0.0,
+          1.0000000000022873
+        ]
+      ],
+      "accepted": 1,
+      "rejected": 0
+    },
+    {
+      "case": "nonlinear",
+      "elapsed_s": 0.10205754099979458,
+      "max_error": 6.956952085766799e-08
+    },
+    {
+      "case": "reaction_only_without_outer",
+      "elapsed_s": 0.04361929200013037,
+      "max_error": 3.1325388083133787e-07
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(staci VERSION 1.0 LANGUAGES C CXX)
+project(staci VERSION 2.0.0 LANGUAGES C CXX)
+# One version source for CLI banners, including optional MATLAB builds.
+add_compile_definitions(STACI_VERSION="${PROJECT_VERSION}")
 
 # Collect all .cpp files.
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
@@ -11,6 +13,7 @@ file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
 # own entry points and are not part of the staci executable.
 set(MAIN_FILE "${PROJECT_SOURCE_DIR}/src/Staci.cpp")
 set(EXCLUDE_FILES
+    "${PROJECT_SOURCE_DIR}/src/staci_quality_validate.cpp"
     "${PROJECT_SOURCE_DIR}/src/staci_validate.cpp"
     "${PROJECT_SOURCE_DIR}/src/staci_flush.cpp"
     "${PROJECT_SOURCE_DIR}/src/flushing.cpp"
@@ -37,6 +40,8 @@ add_library(staci_core STATIC ${STACI_CORE_SOURCES}
 target_compile_features(staci_core PUBLIC cxx_std_17)
 target_include_directories(staci_core PUBLIC "${PROJECT_SOURCE_DIR}/include/staci")
 find_package(nlohmann_json 3.2.0 CONFIG REQUIRED)
+find_package(Eigen3 CONFIG REQUIRED)
+target_link_libraries(staci_core PUBLIC Eigen3::Eigen)
 target_link_libraries(staci_diagnostics PRIVATE nlohmann_json::nlohmann_json)
 target_link_libraries(staci_core PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(${PROJECT_NAME} PRIVATE staci_core)
@@ -50,7 +55,9 @@ option(STACI_BUILD_MATLAB_MEX
 option(STACI_BUILD_CPP_EXAMPLES "Build the user-facing C++ examples" ON)
 add_executable(staci_validate src/staci_validate.cpp)
 target_link_libraries(staci_validate PRIVATE staci_core nlohmann_json::nlohmann_json)
-set(STACI_EXECUTABLE_TARGETS ${PROJECT_NAME} staci_flush staci_validate)
+add_executable(staci_quality_validate src/staci_quality_validate.cpp)
+target_link_libraries(staci_quality_validate PRIVATE staci_core)
+set(STACI_EXECUTABLE_TARGETS ${PROJECT_NAME} staci_flush staci_validate staci_quality_validate)
 
 if(STACI_BUILD_OPTIMIZERS)
     find_package(Pagmo CONFIG REQUIRED)
@@ -1210,6 +1217,26 @@ if(BUILD_TESTING)
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_event_timing.py"
                 --binary $<TARGET_FILE:staci> ${_event_reference_args})
     set_tests_properties(epanet_event_timing PROPERTIES LABELS "release;regression;hydraulics;epanet;eps" TIMEOUT 120)
+    if(STACI_EPANET_LIBRARY)
+        add_test(NAME quality_general_epanet
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_general_epanet.py"
+                    --binary $<TARGET_FILE:staci> --library "${STACI_EPANET_LIBRARY}"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/quality-general-epanet-summary.json")
+        set_tests_properties(quality_general_epanet PROPERTIES LABELS "release;regression;quality;epanet;reference" TIMEOUT 600)
+    endif()
+    add_test(NAME quality_equilibrium
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_equilibrium.py"
+                $<TARGET_FILE:staci>)
+    set_tests_properties(quality_equilibrium PROPERTIES LABELS "release;regression;quality;multispecies;equilibrium" TIMEOUT 180)
+    add_test(NAME quality_general
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_general.py"
+                --binary $<TARGET_FILE:staci> --validator $<TARGET_FILE:staci_quality_validate>
+                --source "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(quality_general PROPERTIES LABELS "release;regression;quality;multispecies" TIMEOUT 180)
+    add_test(NAME quality_transport_cache
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_transport_cache.py"
+                --binary $<TARGET_FILE:staci>)
+    set_tests_properties(quality_transport_cache PROPERTIES LABELS "release;regression;quality;eps" TIMEOUT 120)
     add_test(NAME rule_numeric_tolerance
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_rule_numeric_tolerance.py"
                 --binary $<TARGET_FILE:staci>)
@@ -1294,3 +1321,44 @@ foreach(staci_target IN LISTS STACI_ALL_TARGETS)
         endif()
     endif()
 endforeach()
+
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_test(NAME quality_temporal COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_temporal.py" --binary $<TARGET_FILE:staci>)
+    set_tests_properties(quality_temporal PROPERTIES LABELS "quality;temporal" TIMEOUT 120)
+endif()
+
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_test(NAME quality_chains COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_chains.py" --binary $<TARGET_FILE:staci>)
+    set_tests_properties(quality_chains PROPERTIES LABELS "quality;regression;release" TIMEOUT 180)
+    add_test(NAME quality_spatial COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_spatial.py" --binary $<TARGET_FILE:staci>)
+    set_tests_properties(quality_spatial PROPERTIES LABELS "quality;spatial" TIMEOUT 120)
+endif()
+
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_test(NAME quality_accuracy COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_accuracy.py" --binary $<TARGET_FILE:staci> --validator $<TARGET_FILE:staci_quality_validate>)
+    set_tests_properties(quality_accuracy PROPERTIES LABELS "quality;validation" TIMEOUT 120)
+endif()
+
+if(BUILD_TESTING)
+  add_executable(staci_flux_ledger_test tests/test_quality_flux_ledger.cpp)
+  target_include_directories(staci_flux_ledger_test PRIVATE include/staci)
+  target_link_libraries(staci_flux_ledger_test PRIVATE Eigen3::Eigen)
+  target_compile_options(staci_flux_ledger_test PRIVATE
+    $<$<CXX_COMPILER_ID:AppleClang,Clang,GNU>:-UNDEBUG>
+    $<$<CXX_COMPILER_ID:MSVC>:/UNDEBUG>)
+  add_test(NAME quality_flux_ledger COMMAND staci_flux_ledger_test)
+endif()
+
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+  add_test(NAME quality_components COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_components.py" --binary $<TARGET_FILE:staci>)
+  set_tests_properties(quality_components PROPERTIES LABELS "quality;temporal;regression;release" TIMEOUT 180)
+  add_test(NAME quality_pipe_local COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_quality_pipe_local.py" --binary $<TARGET_FILE:staci>)
+  set_tests_properties(quality_pipe_local PROPERTIES LABELS "quality;temporal" TIMEOUT 180)
+endif()
+
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_test(NAME quality_examples
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/test_quality_examples.py"
+                --validator $<TARGET_FILE:staci_quality_validate> --source-dir "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(quality_examples PROPERTIES LABELS "quality;validation;release" TIMEOUT 120)
+endif()

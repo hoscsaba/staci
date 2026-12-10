@@ -1,0 +1,82 @@
+[
+  {
+    "case": "fresh_before",
+    "reference_components": true,
+    "profile_enabled": false,
+    "wall_s": 40.566035790998285,
+    "cpu_s": 40.431659,
+    "peak_rss_bytes": 681082880,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "da414dad3d18edd20025f07af3e8f5b04fc20ea3b0f1b7f0523e21fa9e7e7820",
+    "cache": {
+      "component_cache_builds": 60,
+      "component_cache_hits": 0,
+      "component_engines_created": 3667152
+    }
+  },
+  {
+    "case": "reused_1",
+    "reference_components": false,
+    "profile_enabled": false,
+    "wall_s": 35.503794667001785,
+    "cpu_s": 35.412892,
+    "peak_rss_bytes": 752746496,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "da414dad3d18edd20025f07af3e8f5b04fc20ea3b0f1b7f0523e21fa9e7e7820",
+    "cache": {
+      "component_cache_builds": 8,
+      "component_cache_hits": 52,
+      "component_engines_created": 488946
+    }
+  },
+  {
+    "case": "reused_2",
+    "reference_components": false,
+    "profile_enabled": false,
+    "wall_s": 36.25262679200023,
+    "cpu_s": 36.144461,
+    "peak_rss_bytes": 761397248,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "da414dad3d18edd20025f07af3e8f5b04fc20ea3b0f1b7f0523e21fa9e7e7820",
+    "cache": {
+      "component_cache_builds": 8,
+      "component_cache_hits": 52,
+      "component_engines_created": 488946
+    }
+  },
+  {
+    "case": "reused_profile",
+    "reference_components": false,
+    "profile_enabled": true,
+    "wall_s": 44.64328587500131,
+    "cpu_s": 43.193911,
+    "peak_rss_bytes": 762445824,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "da414dad3d18edd20025f07af3e8f5b04fc20ea3b0f1b7f0523e21fa9e7e7820",
+    "cache": {
+      "component_cache_builds": 8,
+      "component_cache_hits": 52,
+      "component_engines_created": 488946
+    }
+  },
+  {
+    "case": "fresh_after",
+    "reference_components": true,
+    "profile_enabled": false,
+    "wall_s": 42.2363870420013,
+    "cpu_s": 41.6518,
+    "peak_rss_bytes": 725647360,
+    "frame_sha256": "b5be05c587dc53a903a2b998044c9c28a3bcf7a1d17dca3fca13b4b5fb02996d",
+    "accepted_pipe_steps": 19597262,
+    "binary_sha256": "da414dad3d18edd20025f07af3e8f5b04fc20ea3b0f1b7f0523e21fa9e7e7820",
+    "cache": {
+      "component_cache_builds": 60,
+      "component_cache_hits": 0,
+      "component_engines_created": 3667152
+    }
+  }
+]

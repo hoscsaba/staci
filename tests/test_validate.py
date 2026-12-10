@@ -147,6 +147,9 @@ with tempfile.TemporaryDirectory(prefix='staci validate ') as temp:
  r=run('unsupported-flush',model.replace('TCV 0','PSV 10'),target='flushing')
  assert r['profiles']['flushing']['status']=='static_checks_passed'
  assert any('TCV and PRV' in x['message'] for x in r['eligibility']['solvers']['flushing']['warnings'])
+ # EPANET permits zero molecular diffusivity (no wall mass-transfer resistance).
+ r=run('zero-diffusivity',model.replace('HEADLOSS H-W','HEADLOSS H-W\nDIFFUSIVITY 0'))
+ assert not any(x['code']=='INPUT.OPTION_RANGE' for x in r['findings'])
  # A finite positive non-default viscosity must not block flushing inspection.
  r=run('flushing-viscosity',model.replace('HEADLOSS H-W','HEADLOSS D-W\nVISCOSITY 0.982157860636364'),target='flushing')
  assert r['eligibility']['solvers']['flushing']['allowed']

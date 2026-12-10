@@ -1,3 +1,8 @@
+> For new cases use [the common schema-4 control](quality_general.md) for tracer,
+> water age, chlorine and arbitrary multispecies reactions, in EPS or direct
+> equilibrium mode. This page documents the retained legacy schema-3 interface.
+> The separate `staci_quality_validate` validator accepts schema 4.
+
 # JSON quality control (schema 3)
 
 ```sh
@@ -14,7 +19,8 @@ rewritten; the hydraulic loader works on an automatically removed temporary
 copy. Results use `output_folder/result` as their prefix. Schema 1/2 files
 continue to work with PSToolboxReactRunner; `staci --quality` rejects them with
 an explicit migration message, never reinterprets their units or meanings.
-Nonlinear/multispecies cases remain on that existing runner.
+For nonlinear/multispecies cases, use the new [schema-4 framework and standalone
+validator](quality_general.md). Schema 3 retains its existing numerical methods.
 
 ## Common fields
 
@@ -151,3 +157,22 @@ partial tank-limit stops, input validation and unchanged INP content.
 `s24_v3_quality_control` exercises all six modes on S24_V3, including closed valve
 470690 and its isolated side. Both are mandatory release tests. The S24 EPS
 regression horizon is ten minutes; it is not a full-duration operational audit.
+
+## EPS transport performance
+
+The shared tracer, water-age and chlorine transport engine caches connectivity,
+transport order, CFL limits and pipe reaction rates for each hydraulic advance.
+These are rebuilt when the engine advances with a new flow field. Reaction
+multipliers are reused only while the internal step length is unchanged.
+
+Pipe parcels store an affine concentration/age representation: uniform ageing
+and first-order reaction update a per-pipe scale and offset instead of visiting
+every parcel at every substep. Mixing and exported values use physical values;
+rebasing prevents scale underflow/overflow and non-finite growth remains an error.
+This changes floating-point evaluation order, so rounding-level differences are
+possible. It does not relax the transport timestep, hydraulic events, reaction
+coefficients or source conditions.
+
+The `quality_transport_cache` regression checks stagnant-pipe ageing, strong
+first-order decay with rebasing, and overflow diagnostics for strong growth.
+Existing transport and native EPANET regression tests remain required.

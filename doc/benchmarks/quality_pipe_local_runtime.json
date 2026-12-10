@@ -1,0 +1,52 @@
+{
+  "description": "50 independent advective pipes: one 1 m, 49 of 100 m; 30 s tracer, same four-cell grid and tolerances. Process-wall times include setup/output.",
+  "runs": [
+    {
+      "mode": "pipe_local",
+      "repeat": 0,
+      "wall_s": 0.018816833000528277,
+      "pipe_steps": 2594,
+      "rejections": 51
+    },
+    {
+      "mode": "network_reference",
+      "repeat": 0,
+      "wall_s": 0.06928995899943402,
+      "pipe_steps": 84204,
+      "rejections": 5
+    },
+    {
+      "mode": "network_reference",
+      "repeat": 1,
+      "wall_s": 0.07243887500044366,
+      "pipe_steps": 84204,
+      "rejections": 5
+    },
+    {
+      "mode": "pipe_local",
+      "repeat": 1,
+      "wall_s": 0.020178291999400244,
+      "pipe_steps": 2594,
+      "rejections": 51
+    },
+    {
+      "mode": "pipe_local",
+      "repeat": 2,
+      "wall_s": 0.020028417000503396,
+      "pipe_steps": 2594,
+      "rejections": 51
+    },
+    {
+      "mode": "network_reference",
+      "repeat": 2,
+      "wall_s": 0.06974991599963687,
+      "pipe_steps": 84204,
+      "rejections": 5
+    }
+  ],
+  "median_s": {
+    "pipe_local": 0.020028417000503396,
+    "network_reference": 0.06974991599963687
+  },
+  "max_node_difference": 0.0061137263884205595
+}

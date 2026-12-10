@@ -1,0 +1,127 @@
+{
+  "schema_version": 4,
+  "inp_name": "network.inp",
+  "case_type": "multispecies",
+  "mode": "equilibrium",
+  "tmax_s": 0,
+  "dt_s": 3600,
+  "output_folder": "output/thesis-2-6-equilibrium",
+  "transport": {
+    "advection": true,
+    "dispersion": false
+  },
+  "solver": {},
+  "model": {
+    "species": [
+      {
+        "name": "Sb",
+        "unit": "mg/m3",
+        "storage": "water_volume",
+        "initial": 100,
+        "advection": true,
+        "dispersion_m2_s": 0
+      },
+      {
+        "name": "Sf",
+        "unit": "mg/m3",
+        "storage": "biofilm_volume",
+        "initial": 25,
+        "advection": false,
+        "dispersion_m2_s": 0
+      },
+      {
+        "name": "Xb",
+        "unit": "mgDW/m3",
+        "storage": "water_volume",
+        "initial": 1,
+        "advection": true,
+        "dispersion_m2_s": 0
+      },
+      {
+        "name": "Xf",
+        "unit": "mgDW/m3",
+        "storage": "biofilm_volume",
+        "initial": 100,
+        "advection": false,
+        "dispersion_m2_s": 0
+      }
+    ],
+    "parameters": {
+      "mumax_b": {
+        "value": 0.8,
+        "unit": "1/day"
+      },
+      "mumax_f": {
+        "value": 0.5,
+        "unit": "1/day"
+      },
+      "kd_b": {
+        "value": 0.05,
+        "unit": "1/day"
+      },
+      "kd_f": {
+        "value": 0.03,
+        "unit": "1/day"
+      },
+      "Kb": {
+        "value": 25,
+        "unit": "mg/m3"
+      },
+      "Kf": {
+        "value": 25,
+        "unit": "mg/m3"
+      },
+      "Yb": {
+        "value": 0.4,
+        "unit": "mgDW/mg"
+      },
+      "Yf": {
+        "value": 0.4,
+        "unit": "mgDW/mg"
+      },
+      "kL": {
+        "value": 0.1,
+        "unit": "m/day"
+      },
+      "Lf": {
+        "value": 0.001,
+        "unit": "m"
+      }
+    },
+    "rates": {
+      "mu_b": "mumax_b*Sb/(Kb+Sb)",
+      "mu_f": "mumax_f*Sf/(Kf+Sf)",
+      "J_S": "kL*(Sb-Sf)"
+    },
+    "reactions": {
+      "Sb": "-mu_b*Xb/Yb",
+      "Sf": "-mu_f*Xf/Yf",
+      "Xb": "(mu_b-kd_b)*Xb",
+      "Xf": "(mu_f-kd_f)*Xf"
+    },
+    "exchanges": [
+      {
+        "bulk": "Sb",
+        "film": "Sf",
+        "flux": "J_S",
+        "thickness_parameter": "Lf"
+      }
+    ],
+    "tank_reactions": {
+      "Sb": "-mu_b*Xb/Yb",
+      "Xb": "(mu_b-kd_b)*Xb"
+    }
+  },
+  "boundary_conditions": [
+    {
+      "node_id": "R1",
+      "species": "Sb",
+      "value": 100
+    },
+    {
+      "node_id": "R1",
+      "species": "Xb",
+      "value": 1
+    }
+  ]
+}
