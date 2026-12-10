@@ -1,32 +1,45 @@
 # STACI
 
-STACI is a command-line simulator for steady-state hydraulic and transport
-calculations in pressurized and open-channel networks. Its native network and
-result format is XML-based `.spr`; EPANET `.inp` network files can also be
-imported, modified, exported, and used for extended-period simulations.
+STACI is a command-line suite for hydraulic simulation, reactive water-quality
+transport, network partitioning, flushing and calibration. It solves steady-state
+and extended-period (EPS) hydraulics in water-distribution networks, with native
+stationary open-channel support. Network inputs are EPANET `.inp` files or the
+native XML-based `.spr` format; the general quality framework uses an INP file
+and one control JSON.
 
-The project is written in C++17 and built with CMake. It supports GCC and Clang
-on Linux and macOS, and MSVC on Windows. The numerical solver uses UMFPACK from
-SuiteSparse.
+### Main capabilities
+
+- **Hydraulics:** steady-state and EPS calculations, pumps, valves, tank storage,
+  operating controls, and hydraulic sensitivity analysis.
+- **Water quality:** tracer/source contributions, residence time (water age),
+  chlorine, and configurable multispecies reactions through one schema-4 interface.
+- **Direct quality equilibrium:** stationary coupled transport/reaction balances
+  under fixed hydraulics, without waiting for a long transient to settle.
+- **Adaptive transport:** pipe-level time stepping, adaptive reaction integration,
+  and conservative pipe-grid refinement/coarsening, enabled by default in schema 4.
+- **Bulk–wall models:** mobile water species, immobile biofilm species and
+  conservative exchange, with user-defined species, parameters and rate expressions.
+- **Network tools:** static validation and statistics, DMA partitioning with
+  selectable cut modes and boundary-link lists, flushing plans and pipe calibration.
+- **Results and integration:** structured diagnostics, JSON/CSV outputs,
+  incremental HDF5 hydraulic EPS output, and Python/MATLAB integration examples.
+
+STACI is written in C++17 and built with CMake. It uses SuiteSparse/UMFPACK and
+Eigen3, with optional optimizer and output dependencies described below. Native
+EPANET is an independent test reference, not the runtime backend for STACI's own
+hydraulic or general transport solver. Not every EPANET quality model or source
+law is supported; see the [quality model scope](doc/quality_general.md) and
+[verification limits](doc/testing.md).
 
 For the published water-distribution design study, see the
 [paper reproduction repository](https://github.com/hoscsaba/Entropy_water_quality_paper_2026)
-and this project's [MATLAB interface guide](matlab/README.md). The paper used
-STACI commit `74d3660`; select that revision when reproducing its exact
-numerical record. The current `master` branch contains subsequent maintenance.
-
-Compared with EPANET's water-distribution focus, STACI additionally provides:
-
-- native stationary open-channel elements with rectangular, circular and
-  arbitrary cross-sections, plus overflow/weir elements;
-- hydraulic parameter and demand-sensitivity calculations;
-- pagmo2-based pipe calibration and graph-aware network partitioning for
-  sensor-placement studies;
-- chunked, incrementally written HDF5 EPS results with SI arrays and explicit
-  node/link index mappings.
+and [MATLAB interface guide](matlab/README.md). The paper used commit `74d3660`;
+use that revision to reproduce its exact numerical record. Current `master`
+includes the subsequent hydraulic and multispecies transport developments.
 
 ## Table of contents
 
+- [Current version and platform verification](#current-version-and-platform-verification)
 - [License](#license)
 - [Standalone programs](#standalone-programs)
 - [Installation](#installation)
@@ -46,7 +59,8 @@ Compared with EPANET's water-distribution focus, STACI additionally provides:
 - [Project directories and launching programs](#project-directories-and-launching-programs)
 - [Installation and execution troubleshooting](#installation-and-execution-troubleshooting)
 - [Tests](#tests)
-- [Quality examples: tracer, residence time and chlorine](#tracer-residence-time-and-chlorine)
+- [Water quality: tracer, age, chlorine and multispecies models](#tracer-residence-time-and-chlorine)
+- [Static INP validation and statistics](#static-inp-validation-and-statistics)
 - [Documentation index](doc/index.md)
 - [Further documentation and examples](#further-documentation-and-examples)
 - [EPANET support, GUI diagnostics, solver settings and validation](#epanet-hydraulic-support-and-current-validation)
@@ -59,22 +73,33 @@ separately and retain their own licenses. The public benchmark networks in
 `tests/public_networks/` retain their source terms; see that directory's
 README and license notices.
 
-## Release 2.0.0
+## Current version and platform verification
 
-See [release notes and verification](doc/release_2_0_0.md). All new tracer,
-water-age, chlorine and user-defined multispecies cases use the same schema-4
-control, validator and solver. Adaptive pipe-grid refinement is enabled by
-default, including direct equilibrium. Legacy schema-3 controls remain supported.
+The current code version is **2.0.0**. The
+[verified platform build](https://github.com/hoscsaba/staci/actions/runs/48658923708)
+for commit [`fd0506e`](https://github.com/hoscsaba/staci/commit/fd0506ec846af3dd3606f1ffb7cac5e5fea9ea38)
+passed on **Linux x64, macOS ARM64 and Windows x64** on 2026-12-10:
+
+- 122 tests on each platform, with no failures or skips;
+- all 20 mandatory native EPANET reference checks, plus the expanded quality
+  regression containing 47 comparisons;
+- installed-package smoke tests for all six executables.
+
+The local 123-test suite additionally includes an optional C++ EPANET comparison
+example. Test counts depend on configured optional examples. Binary archives
+are available as artifacts of the linked CI run. This verification does not
+itself create a release tag or publish a GitHub Release; see
+[release notes](doc/release_2_0_0.md) and [detailed test results](doc/testing.md).
 
 ## Standalone programs
 
 | Executable | Purpose | Main inputs |
 | --- | --- | --- |
-| `staci` | Hydraulics, transport, sensitivity, network inspection and conversion | Native `.spr` or EPANET `.inp` network and command-line options |
+| `staci` | Hydraulics, transient/equilibrium quality, sensitivity, inspection and conversion | `.spr`/`.inp` plus CLI options, or schema-4 quality JSON referencing an INP |
 | `staci_split` | Network partitioning or sensor-placement optimization | XML/JSON settings (`--settings`) and a network |
 | `staci_calibrate` | Fit selected pipe diameters to measured pressures and pool levels | XML/JSON settings (`--settings`), period-specific `.spr` or `.inp` networks and measured data |
 | `staci_validate` | Static INP checks, network statistics and solver eligibility without simulation | EPANET `.inp` and optional validation settings |
-| `staci_quality_validate` | Validate a schema-4 multispecies control and its INP without simulation | One control JSON referring to an INP |
+| `staci_quality_validate` | Validate a schema-4 scalar or multispecies control and its INP without simulation | One control JSON referring to an INP |
 | `staci_flush` | Evaluate hydrants individually or simultaneously | EPANET `.inp` network and JSON flushing config |
 
 Each program runs independently. A model-specific project needs only its inputs
@@ -105,6 +130,8 @@ staci --help
 staci_split --help
 staci_calibrate --help
 staci_flush --help
+staci_validate --help
+staci_quality_validate --help
 ```
 
 This `export` affects the current shell; put it in your shell startup file if
@@ -121,7 +148,8 @@ and the `.exe` files in `build\Release` or the installed `bin` directory.
 | `STACI_EPANET_LIBRARY` | Unset | Official EPANET shared-library path for independent reference tests |
 | `STACI_EPANET_EXECUTABLE` | Unset | Official EPANET executable path for applicable reference tests |
 
-For a smaller build containing `staci` and `staci_flush`:
+For a smaller build containing `staci`, `staci_flush`, `staci_validate` and
+`staci_quality_validate`, without optimizers or C++ examples:
 
 ```sh
 cmake -S . -B build-minimal -DCMAKE_BUILD_TYPE=Release -DSTACI_BUILD_OPTIMIZERS=OFF -DSTACI_BUILD_CPP_EXAMPLES=OFF -DBUILD_TESTING=OFF
@@ -144,9 +172,12 @@ builds Release executables on native GitHub-hosted runners for:
 - Linux x64;
 - macOS using the architecture of the current `macos-latest` runner.
 
-Run the workflow manually from the repository's **Actions** tab, or push a tag
-matching `v*`. Download the resulting `staci-Windows-*`, `staci-Linux-*`, or
-`staci-macOS-*` artifact. See [dist/README.md](dist/README.md) for packaging and
+The workflow runs for pushes to `master`, pull requests and `v*` tags, and can
+also be started manually from **Actions**. Download the resulting
+`staci-Windows-*.zip`, `staci-Linux-*.tar.gz`, or `staci-macOS-*.tar.gz` archive.
+A version tag matching CMake's version creates a **draft** GitHub Release with
+all three archives only after every platform passes. Publishing the draft is a
+separate step. See [dist/README.md](dist/README.md) for packaging and
 runtime dependency details.
 
 Precompiled binaries are intentionally generated by CI instead of being
@@ -320,7 +351,8 @@ Installed executables can be called directly when their `bin` directory is on
 
 Use `staci` to solve steady hydraulics, calculate transport and sensitivities,
 inspect or modify network properties, and convert networks. It also supports
-EPANET extended-period hydraulics and steady water-quality calculations.
+EPANET-format extended-period hydraulics and both transient and direct
+equilibrium water-quality calculations.
 
 For a **pressure-only anchor** in an EPANET-compatible INP, use a zero-demand
 junction connected to the physical network, and impose its target total-head
@@ -385,38 +417,80 @@ EPANET compatibility, all options and output files.
 
 ### Tracer, residence time and chlorine
 
-Use schema-3 JSON controls for new quality jobs. From the repository root:
+**Use schema 4 for new quality jobs**, including user-defined multispecies
+models. Supply one `.inp` and one control JSON; the JSON points to the network
+and output directory. Paths are relative to the **control file**, not the shell's
+working directory. All four case types use the same model and boundary fields:
+
+| `case_type` | Species and reaction definition | Example output unit |
+| --- | --- | --- |
+| `tracer` | One passive species, zero reaction; prescribed source labels | % |
+| `water_age` | One species, ageing RHS `1`; zero-age inflow | s |
+| `chlorine` | One species, e.g. first-order bulk decay `kb*chlorine` | mg/L |
+| `multispecies` | User-defined species array, one RHS per species, optional bulk–wall exchanges | Declared per species |
+
+Species count comes from `model.species`. Output concentrations retain the
+species' declared units. For chlorine, negative first-order coefficients mean
+decay; the supplied example uses −1/day with no wall reaction. Wall reactions,
+exchange laws and other chemistry must be defined explicitly in the model.
+
+**Choose the quality mode independently of the case type:**
+
+| `mode` | Hydraulics | Quality calculation |
+| --- | --- | --- |
+| `eps` | Time-varying hydraulic operating sequence | Evolve quality from initial conditions to `tmax_s` |
+| `steady` | Frozen initial hydraulic state | Evolve quality from initial conditions to `tmax_s` |
+| `equilibrium` | Frozen initial hydraulic state | Solve stationary quality balances directly; `tmax_s` is zero |
+
+In schema 4, `steady` does **not** mean equilibrium quality. Use `equilibrium`
+for a time-independent solution. Equilibrium requires stationary forcing;
+tank boundary/mixing assumptions must be selected consistently with that model.
+The solver reports nonlinear residuals and unresolved spatial refinement limits;
+a small balance residual alone does not certify spatial convergence or stability.
+
+From the repository root, validate a control before running it:
 
 ```sh
-./build/staci --quality examples/quality/tracer-steady.json
-./build/staci --quality examples/quality/tracer-eps.json
-./build/staci --quality examples/quality/residence-steady.json
-./build/staci --quality examples/quality/residence-eps.json
-./build/staci --quality examples/quality/chlorine-steady.json
-./build/staci --quality examples/quality/chlorine-eps.json
+# EPS chlorine: one INP + one control JSON.
+./build/staci_quality_validate examples/quality/multispecies/chlorine.json --json
+./build/staci --quality examples/quality/multispecies/chlorine.json
+
+# Direct equilibrium, using the same model and boundary definitions.
+./build/staci_quality_validate examples/quality/multispecies/chlorine-equilibrium.json --json
+./build/staci --quality examples/quality/multispecies/chlorine-equilibrium.json
 ```
 
-These six self-contained examples share `examples/quality/network.inp` and write
-separate directories below `examples/quality/results/`. Paths inside quality
-JSON are relative to the **JSON file**, not the shell working directory.
+Equivalent pairs are provided for `tracer`, `water_age` and the four-species
+`thesis-2-6` biofilm example. See the
+[complete runnable examples](examples/quality/multispecies/README.md), or run
+`bash examples/quality/multispecies/run.sh eps` / `equilibrium`. Results go to
+separate directories below `examples/quality/multispecies/output/`.
 
-| Case | Steady inputs beyond common fields | Additional EPS inputs | Output unit |
-| --- | --- | --- | --- |
-| `tracer` | `source_node`: junction, reservoir or tank ID | `tmax_s`, `dt_s` | % marked water |
-| `water_age` | None | `tmax_s`, `dt_s` | seconds |
-| `chlorine` | `bulk_decay_per_day`, `wall_decay_m_per_day`; optional initial concentration and sources | `tmax_s`, `dt_s` | kg/m3 |
+**Pipe-grid adaptation is enabled by default**, even when other solver settings
+are present. Transient calculations also use automatic temporal error control
+by default. An optional positive `absolute_tolerance` on each species sets its
+accuracy scale; omitted values use documented unit-specific defaults. For an
+intentional fixed-grid calculation, set `solver.spatial_adaptation` to `false`
+and choose `solver.cells_per_pipe`. Local error estimates are not guarantees of
+global concentration accuracy; inspect refinement-limit warnings and check
+convergence where needed.
 
-Steady solves the initial hydraulic state's quality balance directly. EPS uses
-integer-second end time and maximum quality step/output interval. Beyond the
-INP DURATION it holds the last hydraulic state; tank-limit stops produce partial
-results (exit 3). Chlorine coefficients follow EPANET signs: **negative decay,
-positive growth, zero off**, with units 1/day and m/day. Chlorine input source
-concentrations use mg/L; output uses kg/m3.
+Advection and axial dispersion have independent switches (defaults: on and off).
+Bulk species can move with water; wall species are immobile and use biofilm-volume
+storage. The JSON defines rate parameters, auxiliary expressions, reactions,
+exchanges, initial values and prescribed boundary values. The separate validator
+checks consistency without hydraulic or quality integration.
 
-Read [the worked examples](examples/quality/README.md),
-[the complete JSON contract](doc/quality_control.md), and
-[the S24_V3 walkthrough](doc/s24_v3_workflow.md). Inspect warnings and per-element
-statuses: a completed solve does not establish physical supply in isolated parts.
+General quality outputs are `run.json` (status, settings and numerical diagnostics)
+and `result-quality.jsonl` (metadata followed by node and pipe-cell states).
+See the [complete schema-4 guide](doc/quality_general.md) for controls, units,
+outputs, tank treatment and numerical limitations.
+
+**Legacy compatibility:** schema-3 controls and the existing scalar runners
+remain available; see the [legacy examples](examples/quality/README.md) and
+[schema-3 contract](doc/quality_control.md). Their `steady` mode solves stationary
+scalar quality, and chemical output uses kg/m³. They are not silently converted
+to schema 4. `staci_quality_validate` accepts schema 4 only.
 
 ### staci_split
 
@@ -629,8 +703,8 @@ using a text or JSON file and explicit outlet parameters:
 ```
 
 The destination must be new or empty. Use `--help` for the exact supported
-argument names. All four executables accept the common diagnostics and solver
-options described below.
+argument names. The hydraulic, flushing, split and calibration programs accept
+the common diagnostics and solver options described below.
 
 See the [flushing reference](doc/flushing.md) for the full output schema,
 pressure filtering, timing assumptions, alternative inputs and EPANET inspection.
@@ -648,6 +722,7 @@ project/
   staci_calibrate_settings.xml # only for a calibration job
   calibrate_network_0.spr      # calibration period 0, when configured
   calibrate_targets.csv        # measured targets, when configured
+  quality_control.json        # only for a quality job; references network.inp
   flushing_config.json        # only for a flushing job
   results/
 ```
@@ -655,6 +730,8 @@ project/
 | Program | How inputs are selected | Main outputs |
 | --- | --- | --- |
 | `staci` | Network path and mode on the command line | Hydraulic JSON for INP, native results, `.ros`/`.rps`/`.rrs`; EPS/quality files according to mode |
+| `staci_validate` | INP path, optional validation settings and output directory | `report.json`, `eligibility.json`, `summary.txt`; no simulation |
+| `staci_quality_validate` | Schema-4 control JSON referencing an INP | JSON validation report on stdout; no simulation |
 | `staci_split` | XML/JSON settings selected by `--settings` (or the default filename); `fname` selects the network | `membership.txt`, configured log and sensitivity matrices when applicable |
 | `staci_calibrate` | XML/JSON settings selected by `--settings` (or the default filename), SPR/INP snapshots and measured targets | `best.dat`, `bog.dat`, configured logs and sensitivity files |
 | `staci_flush` | `--inp` plus JSON config or explicit hydrant/outlet arguments | Plan TXT/CSV, summary, per-pipe/scenario tables and optional inspection INP files |
@@ -712,27 +789,44 @@ installed dependency architecture.
 The [2026-10-02 package audit](doc/package_validation.md) records the complete
 CTest, portable-runner, MATLAB and installation checks, along with known limits.
 
-Build first, then run:
+Build first, then run the complete suite and enforce the release gate:
 
 ```sh
-ctest --test-dir build --output-on-failure
-# Only the flushing regression tests:
-ctest --test-dir build -R flushing --output-on-failure
+ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit release-tests.xml
+python3 tests/check_ci_test_results.py build/release-tests.xml
 ```
 
-Add `-C Release` for Visual Studio builds. The flushing tests cover the outlet
-law, ranking and timing, input validation, network exports and the worked example.
-See the [testing reference](doc/testing.md) for the full suite, optional official
-EPANET comparisons and channel reference cases. The GitHub CI installs the pinned
-EPANET reference on all three platforms and rejects skipped reference tests; see
-[CI reference setup and caching](doc/ci_performance.md#epanet-reference-in-hosted-ci).
-The suite also includes [97 public EPANET networks](tests/public_networks/README.md)
-for standalone hydraulic snapshots and explicit compatibility diagnostics.
+Native EPANET must be provisioned for a release: a missing/skipped mandatory
+reference is not an agreement pass. CI installs the pinned official EPANET
+reference on all three platforms. For local setup and the optional C++ reference
+example, see [testing](doc/testing.md) and
+[CI reference setup](doc/ci_performance.md#epanet-reference-in-hosted-ci).
+
+Coverage includes hydraulics, controls, pressure elements, flushing, partitioning,
+calibration, both validators, scalar/multispecies transport, conservation,
+adaptive stepping and refinement, and direct equilibrium. The suite also
+contains [97 public EPANET networks](tests/public_networks/README.md), including
+expected input/physical diagnostic cases; a regression pass does not mean every
+network has a valid hydraulic solution.
+
+The quality reference checks compare native TRACE, AGE and first-order chlorine
+against both legacy and general runners. They exercise EPS fronts, changing
+demands, controls, mixing, tanks and matched wall loss. Native EPANET has no
+direct quality-equilibrium solver: stationary comparisons use long,
+constant-hydraulic reference runs whose final states have demonstrably settled.
+Arbitrary coupled biofilm chemistry and axial dispersion rely on analytical,
+conservation and refinement checks rather than unsupported EPANET comparisons.
+Transient acceptance includes time-averaged errors; sharp fronts and differing
+event-report conventions can produce larger pointwise discrepancies. See
+[the exact comparison limits and metrics](doc/testing.md).
 
 ## Further documentation and examples
 
 - [Developer integration guide: web backends, Python, MATLAB and error handling](README_DEV.md)
 
+- [General quality, adaptive transport and direct equilibrium](doc/quality_general.md)
+- [Schema-4 EPS and equilibrium examples](examples/quality/multispecies/README.md)
+- [Static validation, solver eligibility and statistics](doc/staci_validate.md)
 - [Full staci usage and command-line reference](doc/staci_usage.md)
 - [Flushing configuration, planning and output reference](doc/flushing.md)
 - [Worked flushing example with expected results](examples/flushing/README.md)
@@ -1003,6 +1097,7 @@ network statistics without running any hydraulic or quality calculation. It
 shares STACI's INP reader, unit conversion and compatibility checks. See
 [the validator manual](doc/staci_validate.md) for profiles, configuration and limitations.
 
-General multispecies transport, the thesis biofilm model and the separate
-`staci_quality_validate` executable are documented in the
-[schema-4 guide](doc/quality_general.md). Schema 4 also supports [direct coupled equilibrium](doc/quality_general.md#direct-equilibrium-for-runtime-defined-species) with `mode: "equilibrium"`, with optional adaptive spatial refinement and no physical time stepping.
+Use `staci_quality_validate control.json --json` for the additional schema-4
+quality-model audit. Neither validator performs a simulation, and successful
+input validation does not guarantee numerical convergence. See the
+[general quality guide](doc/quality_general.md) for the common control format.
